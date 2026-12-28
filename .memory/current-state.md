@@ -65,3 +65,20 @@
 - Genres en /nova-pelicula: 16 gèneres carreguen sense refresh (endpoint `/api/movies/generos` via servidor, sense CORS)
 - Notifications: Mailgun HTTP API desplegat; emails FAILED amb 401 (credencials .env invàlides)
 - Botons: estil global funciona correctament tanto a index com a nova-pelicula
+
+## Governance SPEC-014 (2026-12-28): PRs, revisions i merge
+
+- **Branqa** `bugfix/pipeline-e2e-mail` als 3 repos amb **PR #1** a cada un:
+  notifications (6 commits), movies (2) i infra (spec + compose + memòria + bump).
+- **Especificació:** `docs/specs/SPEC-014-pipeline-e2e-email.md` v1.0,
+  **Approved** 2026-12-28 (Juan); tots els PRs la linken.
+- **Revisions (§3.5–3.6):** QA Agent **PASS** ×3 i Devil's Advocate **PASS** ×3
+  (comentaris als PRs). DA: `withRead`/`withSentAt`/`withFailure` safe en
+  re-entrada, alineació de tests a producció (no l'inrevés) i `.gitmodules`
+  absent (7 gitlinks) → afegit al commit de bump.
+- **Merge:** notifications → movies → infra amb **merge commit** (mai squash:
+  §2 exigeix RED→GREEN→REFACTOR identificable a l'historial). Gitlinks del
+  bump: notifications `ddc7ece`, movies `84baea6`.
+- **TDD:** RED (fix stashed → 3 NPE `Map.copyOf`) → GREEN (3/3) → REFACTOR
+  (javadoc) + alineació de la suite pre-existente (83/83; el `-DskipTests`
+  del Dockerfile n'ocultava 33).

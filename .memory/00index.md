@@ -8,13 +8,17 @@
 | doc | líneas | qué contiene | secciones (##) |
 |-----|-------:|--------------|----------------|
 | `architecture` | 65 | stack, topología, reglas de red/Eureka, capa Spring Boot | Ver visión general · topología · servicios · Reglas · Regla de capas |
-| `current-state` | 470+ | estado del stack tras cada tarea (con evidencia) | **Cambio 2026-12-28 (3) (pipeline E2E cerrado: NPE Map.copyOf + Eureka notifications + SMTP Mailpit)** · Cambio 2026-12-28 (1) (fix CORS /nova-pelicula) · Cambio 2026-12-28 (2) (Mailgun) · Cambio 2026-12-27 (2) · Cambio 2026-12-18 … |
+| `current-state` | 490+ | estado del stack tras cada tarea (con evidencia) | **Cambio 2026-12-28 (3) (pipeline E2E cerrado: NPE Map.copyOf + Eureka notifications + SMTP Mailpit)** · Cambio 2026-12-28 (1) (fix CORS /nova-pelicula) · Cambio 2026-12-28 (2) (Mailgun) · Cambio 2026-12-27 (2) · Cambio 2026-12-18 … · **Governance SPEC-014 (PRs/revisiones/merge)** |
 | `databases` | 28 | decisiones de BD, acceso, esquema | MariaDB · Credenciales (dev) · Esquema · Uso microservicios |
 | `decisions` | 80 | decisiones técnica (bullets, sin secciones) | — |
 | `learnings` | ~175 | errores corregidos, documentados e indexados | + Map.copyOf 2026-12-28 · application.yml indentat (Eureka) · Mailpit substitueix Mailgun |
 | `videoteca/*` | — | recuerdos v1 del MCP `shared-memory` (1 archivo por `memory_write`) | por categoría |
 
 ## Hechos clave (TL;DR)
+- **SPEC-014 governance (2026-12-28):** branqa `bugfix/pipeline-e2e-mail`
+  als 3 repos, PR #1 cadascu; QA+DA PASS ×3; merge order notifications →
+  movies → infra (merge commit, TDD a l'historial); `.gitmodules` afegit
+  (7 repos verificados) + bump de gitlinks (`ddc7ece`, `84baea6`).
 - **Pipeline E2E TANCAT (2026-12-28):** `POST /api/movies` → PUB kafka-service
   → topic `videoteca-events` → SUB notifications → SMTP Mailpit → email a
   `rosavivesm@gmail.com`. Eureka amb 4 registres (GATEWAY, MOVIES, KAFKA,
