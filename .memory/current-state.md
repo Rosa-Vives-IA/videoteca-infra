@@ -82,3 +82,34 @@
 - **TDD:** RED (fix stashed → 3 NPE `Map.copyOf`) → GREEN (3/3) → REFACTOR
   (javadoc) + alineació de la suite pre-existente (83/83; el `-DskipTests`
   del Dockerfile n'ocultava 33).
+
+## Absorció de l'`CURRENT_STATE.md` de l'arrel (2026-12-28, `docs/bloc-a-closure`)
+
+El `CURRENT_STATE.md` de l'arrel del repo (datat 2026-12-27: ruta
+`/api/movies/**` al gateway, fix dels dos plugins OpenCode, stack de 10
+contenidors) duplicava la memòria amb un estat ja superat. Els fets ja
+consten a `learnings.md` (502/503 del gateway; plugins 2026-12-27) i a
+`decisions.md` (rutes del gateway), i el llistat de 10 contenidors avui és
+11. Esborrat — font única de l'estat: `.memory/current-state.md`.
+
+## Cambio 2026-12-28 (4): tancament documental del Bloc A (`docs/bloc-a-closure`)
+
+- **A1 fix 1 — `architecture.md`:** taula de serveis reescrita a la realitat
+  post-separació (submòduls `services/*`, actors fora del compose, init
+  automàtic de MariaDB) + nota de la separació B4.
+- **A1 fix 2 — `CURRENT_STATE.md` de l'arrel:** absorwit (fets ja a
+  learnings/decisions) i esborrat; font única `.memory/current-state.md`.
+- **A1 cobertura — `.memory/security.md` (nou):** credencials (dev-only,
+  `.env` no versionat, mai a l'historial), dades personals (destinats,
+  Mailpit, funnel anònim de B3) i què no pot fer un agent sense permís humà.
+- **Desplegament:** fix real al compose — `resources/mariadb` muntat a
+  `/docker-entrypoint-initdb.d` (fins aleshores el `videoteca-simple.sql` mai
+  s'executava en una màquina neta); duplicat SQL de l'arrel esborrat;
+  `enunciat-ud2.pdf` → `docs/`.
+- **Lliurament:** `docs/lliurement.md` (A1–B4: on es troba, com es comprova,
+  què queda pendent) i `README.md` d'infra (desplegament del professor:
+  requisits, clonatge amb submòduls, ports, comprovacions alta/correcte/rebutjada,
+  logs, funnel, esborratge; nota de `actors` fora del compose).
+- **Verificacions d'evidència:** init DB des de volum de part (5 taules /
+  1000 / 16); rebutjada `genero_id: 9999` → 400 i Mailpit 5→5; vàlid → 201 i
+  5→6 (id 1055); `docker compose config` vàlid; `.gitignore` amb `.env`.

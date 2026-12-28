@@ -9,12 +9,19 @@
 |-----|-------:|--------------|----------------|
 | `architecture` | 65 | stack, topología, reglas de red/Eureka, capa Spring Boot | Ver visión general · topología · servicios · Reglas · Regla de capas |
 | `current-state` | 490+ | estado del stack tras cada tarea (con evidencia) | **Cambio 2026-12-28 (3) (pipeline E2E cerrado: NPE Map.copyOf + Eureka notifications + SMTP Mailpit)** · Cambio 2026-12-28 (1) (fix CORS /nova-pelicula) · Cambio 2026-12-28 (2) (Mailgun) · Cambio 2026-12-27 (2) · Cambio 2026-12-18 … · **Governance SPEC-014 (PRs/revisiones/merge)** |
-| `databases` | 28 | decisiones de BD, acceso, esquema | MariaDB · Credenciales (dev) · Esquema · Uso microservicios |
+| `databases` | 32 | decisions de BD, accés, esquema | MariaDB · Credencials (dev) · Esquema (**init automàtic** via compose) · Uso microservicios |
 | `decisions` | 80 | decisiones técnica (bullets, sin secciones) | — |
-| `learnings` | ~175 | errores corregidos, documentados e indexados | + Map.copyOf 2026-12-28 · application.yml indentat (Eureka) · Mailpit substitueix Mailgun |
-| `videoteca/*` | — | recuerdos v1 del MCP `shared-memory` (1 archivo por `memory_write`) | por categoría |
+| `learnings` | ~180 | errores corregidos, documentados e indexados | + init mount MariaDB 2026-12-28 · Map.copyOf 2026-12-28 · application.yml indentat (Eureka) · Mailpit substitueix Mailgun |
+| `security` | 45 | **nou (2026-12-28):** credencials, dades personals, límits de l'agent | Credencials dev-only · Dades personals · Què no pot fer un agent sense permís |
+| `videoteca/*` | — | recuerdos v1 del MCP `shared-memory` (1 archivo por `memory_write`) | per categoría |
 
 ## Hechos clave (TL;DR)
+- **Bloc A tancat (2026-12-28, `docs/bloc-a-closure`):** taula
+  `architecture.md` post-separació, `security.md` (creencials/dades
+  personals/límits de l'agent), `CURRENT_STATE.md` de l'arrel absorwit i
+  esborrat, **init mount MariaDB al compose** (verificat amb volum de part:
+  5/1000/16), `docs/lliurement.md` (A1–B4) i `README.md` de desplegament
+  (ports, E2E, esborratge, `actors` fora del compose).
 - **SPEC-014 governance (2026-12-28):** branqa `bugfix/pipeline-e2e-mail`
   als 3 repos, PR #1 cadascu; QA+DA PASS ×3; merge order notifications →
   movies → infra (merge commit, TDD a l'historial); `.gitmodules` afegit
@@ -51,6 +58,10 @@
 - **Credenciales:** solo dev local; mai a `.memory` (regla 6).
 
 ## Recuerdos v1 (shared-memory, project `videoteca`)
+- `failure/0bb425ae…` — «MariaDB sense init mount: BD buida en una màquina
+  neta» (**v2, 2026-12-28**).
+- `task_state/23b5ab04…` — «Bloc A tancat: docs/bloc-a-closure» (**v1,
+  2026-12-28**).
 - `solution/7c71bd87…` — «Pipeline E2E tancat: NPE Map.copyOf + Eureka +
   SMTP Mailpit» (**v1, 2026-12-28**).
 - `task_state/e0aaf3f0…` — «Pipeline E2E … TANCADA» (**v1, 2026-12-28**).

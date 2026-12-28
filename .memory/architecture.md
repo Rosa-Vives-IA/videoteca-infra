@@ -30,18 +30,26 @@ phpmyadmin (127.0.0.1:8080 → 80)
 ```
 
 ## Servicios y ubicación del código
-| Servicio     | Código                        | Imagen                     |
-|--------------|-------------------------------|----------------------------|
-| frontend     | `services/frontend`           | Nuxt 3 (node:22-alpine)    |
-| gateway      | `microservices/gateway-service` | Spring Boot 4 / Java 25  |
-| movies-service | `microservices/movies-service` | Spring Boot 4 / Java 25  |
-| kafka-service  | `microservices/kafka-service`  | Spring Boot 4 / Java 25  |
-| notifications  | `notifications`                 | Spring Boot 4 / Java 25  |
-| eureka       | `microservices/eureka-service` | Spring Boot 4 / Java 25  |
-| mariadb      | (imagen `mariadb:11.8`)       | esquemas en `resources/mariadb/` |
-| kafka        | (imagen `apache/kafka:4.4.0`) | —                          |
-| mail         | (imagen `axllent/mailpit:v1.35.1`) | SMTP de desarrollo: 127.0.0.1:1025, UI/API 127.0.0.1:8025 |
-| phpmyadmin   | (imagen `phpmyadmin/phpmyadmin:5.2`) | — |
+
+**Separación de repositorios (B4):** cada microservicio de Java vive en **su
+propio repositorio de GitHub**; `infra` los referencia como **submódulos**
+(`.gitmodules`, els 7 a `Rosa-Vives-IA/videoteca-*`) i el compose compila
+`./services/*`. Els antics directoris `microservices/*` i el `notifications/`
+de l'arrel **ja no existeixen**.
+
+| Servicio        | Código (submódulo)       | Imagen                               |
+|-----------------|-----------------------------------------------------------|
+| frontend        | `services/frontend`      | Nuxt 3 (node:22-alpine)              |
+| gateway         | `services/gateway`       | Spring Boot 4 / Java 25              |
+| movies-service  | `services/movies`        | Spring Boot 4 / Java 25              |
+| kafka-service   | `services/kafka`         | Spring Boot 4 / Java 25              |
+| notifications   | `services/notifications` | Spring Boot 4 / Java 25              |
+| eureka          | `services/eureka`        | Spring Boot 4 / Java 25              |
+| actors          | `services/actors`        | (código sin desplegar — no al compose, B4) |
+| mariadb         | (imagen `mariadb:11.8`)  | `resources/mariadb/` → init automático |
+| kafka           | (imagen `apache/kafka:4.4.0`) | broker KRaft, listener INTERNAL :19092 |
+| mail            | (imagen `axllent/mailpit:v1.35.1`) | SMTP 127.0.0.1:1025, UI/API 127.0.0.1:8025 |
+| phpmyadmin      | (imagen `phpmyadmin/phpmyadmin:5.2`) | —                                |
 
 ## Reglas
 - El **frontend nunca habla directo** con los microservicios de datos: siempre
