@@ -95,7 +95,7 @@ docker compose ps          # 11 serveis corrents i sans
    curl -s -X POST http://127.0.0.1:8090/api/movies \
      -H "Content-Type: application/json" \
      -d '{"titulo":"No desa","genero_id":9999}' -w "\n%{http_code}\n"
-   # → 400 Bad Request; el total de Mailpit NO pugeu
+   # → 400 Bad Request; el total de Mailpit NO puja
    ```
 
 4. **Pipeline complet als logs**: `docker compose logs -f notifications`
