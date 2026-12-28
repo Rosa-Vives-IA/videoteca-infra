@@ -26,8 +26,9 @@ navegador :3001 → frontend → gateway :8090 ─┬→ movies :8083 → MariaD
 - **Accés als repositoris**: els 8 repos són a l'organització
   [Rosa-Vives-IA](https://github.com/Rosa-Vives-IA) i són privats: cal disposar
   d'un compte de GitHub amb accés a l'organització.
-- **Sense credencials reals**: tot funciona amb els defaults de `.env.example`
-  (l'SMTP és Mailpit, sense auth).
+- **Sense credencials reals**: el compose té un default de dev per a cada
+  variable (`.env.example` és la plantilla, només amb noms); l'SMTP és Mailpit,
+  sense auth.
 
 ## 1 · Clonar i arrencar
 

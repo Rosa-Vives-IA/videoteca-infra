@@ -31,11 +31,22 @@ phpmyadmin (127.0.0.1:8080 → 80)
 
 ## Servicios y ubicación del código
 
-**Separación de repositorios (B4):** cada microservicio de Java vive en **su
-propio repositorio de GitHub**; `infra` los referencia como **submódulos**
-(`.gitmodules`, els 7 a `Rosa-Vives-IA/videoteca-*`) i el compose compila
-`./services/*`. Els antics directoris `microservices/*` i el `notifications/`
-de l'arrel **ja no existeixen**.
+**Separación de repositorios (B4, SPEC-015):** cada microservicio de Java
+vive en **su propio repositorio de GitHub**; `infra` los referencia como
+**submódulos** (`.gitmodules`, els 7 a `Rosa-Vives-IA/videoteca-*`) i el
+compose compila `./services/*`. Els antics directoris `microservices/*` i el
+`notifications/` de l'arrel **ja no existeixen**.
+
+*Decisió de separació (2026-12-28, SPEC-015 FR-3):* **submòduls amb SHA
+pin** — clonat reproducible (`git submodule update --init --recursive`),
+Els contextes de compose segueixen sent locals, sense registre d'imatges.
+Descartades: *carpetes germanes* (clonat sense pin, cerimònia manual) i
+*imatges publicades* (infra de registre, feedback més lent). Cada repo té
+`README.md` + `.gitignore` + `Dockerfile` (matriu 7/7 × 3, AC-1). Matís:
+`eureka`/`gateway`/`kafka` **no tenen wrapper Maven** (`mvn` del sistema o
+`docker run maven:3.9-eclipse-temurin-25`); `actors` (fora del compose, 36
+proves amb H2) és l'únic servei sense client Eureka; el `-DskipTests` dels
+Dockerfiles es traurà amb el candidat B2 #2.
 
 | Servicio        | Código (submódulo)       | Imagen                               |
 |-----------------|-----------------------------------------------------------|

@@ -7,15 +7,21 @@
 ## Documentos
 | doc | líneas | qué contiene | secciones (##) |
 |-----|-------:|--------------|----------------|
-| `architecture` | 73 | stack, topología, reglas de red/Eureka, capa Spring Boot | Ver visión general · topología · servicios · Reglas · Regla de capas |
-| `current-state` | 114 | estado del stack tras cada tarea (con evidencia) | **Cambio 2026-12-28 (4) (tancament documental Bloc A)** · Cambio 2026-12-28 (3) (pipeline E2E cerrado: NPE Map.copyOf + Eureka notifications + SMTP Mailpit)** · Cambio 2026-12-28 (1) (fix CORS /nova-pelicula) · Cambio 2026-12-28 (2) (Mailgun) · Cambio 2026-12-27 (2) · Cambio 2026-12-18 … · **Governance SPEC-014 (PRs/revisiones/merge)** |
+| `architecture` | 84 | stack, topología, reglas de red/Eureka, capa Spring Boot | Ver visión general · topología · servicios (**B4: submòduls + decisió**) · Reglas · Regla de capas |
+| `current-state` | 141 | estado del stack tras cada tarea (con evidencia) | **Cambio 2026-12-28 (5) (B4 tancat: fitxers per repo + decisió SPEC-015)** · Cambio (4) (tancament documental Bloc A) · Cambio (3) (pipeline E2E: NPE Map.copyOf + Eureka + Mailpit) · Cambio (1)/(2) (CORS · Mailgun) · Cambio 2026-12-27 (2) · Cambio 2026-12-18 … · **Governance SPEC-014** |
 | `databases` | 32 | decisions de BD, accés, esquema | MariaDB · Credencials (dev) · Esquema (**init automàtic** via compose) · Uso microservicios |
 | `decisions` | 80 | decisiones técnica (bullets, sin secciones) | — |
-| `learnings` | 195 | errores corregidos, documentados e indexados | + convention branches PR · init mount MariaDB 2026-12-28 · Map.copyOf 2026-12-28 · application.yml indentat (Eureka) · Mailpit substitueix Mailgun |
+| `learnings` | 215 | errores corregidos, documentados e indexados | + artifacts stale target/ + SIGPIPE `submodule init` + `.env.example` només noms (2026-12-28) · convention branches PR · init mount MariaDB · Map.copyOf · application.yml indentat |
 | `security` | 53 | **nou (2026-12-28):** credencials, dades personals, límits de l'agent | Credencials dev-only · Dades personals · Què no pot fer un agent sense permís |
 | `videoteca/*` | — | recuerdos v1 del MCP `shared-memory` (1 archivo por `memory_write`) | per categoría |
 
 ## Hechos clave (TL;DR)
+- **B4 tancat (2026-12-28, SPEC-015):** matriu 7/7 × 3 d'arxius per repo;
+  4 PRs de servei (`feature/b4-repo-files`, branches conservades) + bump
+  gitlinks `6118df7`; decisió: **submòduls amb SHA pin** (descartades
+  carpetes germanes / imatges publicades); actors 36/36, notifications 83/83,
+  kafka 1; `eureka`/`gateway`/`movies` sense proves (vacat, documentat);
+  `.env.example` = només 5 noms (les que el compose interpola).
 - **Branches de PR (2026-12-28):** des del merge només s'esborra la branch
   **local**; la head del **remote es conserva** (el professor mira els canvis
   per les branches). Si s'esborra: `<merge>^2` → push del SHA literal.
@@ -61,6 +67,10 @@
 - **Credenciales:** solo dev local; mai a `.memory` (regla 6).
 
 ## Recuerdos v1 (shared-memory, project `videoteca`)
+- `decision/e2018af1…` — «Estrategia de separació B4: submòduls amb SHA pin»
+  (**v2, 2026-12-28**).
+- `task_state/651969dd…` — «B4 tancat: matriu 7/7, 4 PRs de servei» (**v2,
+  2026-12-28**).
 - `convention/f95dc9ab…` — «Preservar la branch head de cada PR merged»
   (**v2, 2026-12-28**).
 - `failure/0bb425ae…` — «MariaDB sense init mount: BD buida en una màquina
