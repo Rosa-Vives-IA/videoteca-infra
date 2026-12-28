@@ -11,11 +11,14 @@
 | `current-state` | 114 | estado del stack tras cada tarea (con evidencia) | **Cambio 2026-12-28 (4) (tancament documental Bloc A)** · Cambio 2026-12-28 (3) (pipeline E2E cerrado: NPE Map.copyOf + Eureka notifications + SMTP Mailpit)** · Cambio 2026-12-28 (1) (fix CORS /nova-pelicula) · Cambio 2026-12-28 (2) (Mailgun) · Cambio 2026-12-27 (2) · Cambio 2026-12-18 … · **Governance SPEC-014 (PRs/revisiones/merge)** |
 | `databases` | 32 | decisions de BD, accés, esquema | MariaDB · Credencials (dev) · Esquema (**init automàtic** via compose) · Uso microservicios |
 | `decisions` | 80 | decisiones técnica (bullets, sin secciones) | — |
-| `learnings` | 183 | errores corregidos, documentados e indexados | + init mount MariaDB 2026-12-28 · Map.copyOf 2026-12-28 · application.yml indentat (Eureka) · Mailpit substitueix Mailgun |
+| `learnings` | 195 | errores corregidos, documentados e indexados | + convention branches PR · init mount MariaDB 2026-12-28 · Map.copyOf 2026-12-28 · application.yml indentat (Eureka) · Mailpit substitueix Mailgun |
 | `security` | 53 | **nou (2026-12-28):** credencials, dades personals, límits de l'agent | Credencials dev-only · Dades personals · Què no pot fer un agent sense permís |
 | `videoteca/*` | — | recuerdos v1 del MCP `shared-memory` (1 archivo por `memory_write`) | per categoría |
 
 ## Hechos clave (TL;DR)
+- **Branches de PR (2026-12-28):** des del merge només s'esborra la branch
+  **local**; la head del **remote es conserva** (el professor mira els canvis
+  per les branches). Si s'esborra: `<merge>^2` → push del SHA literal.
 - **Bloc A tancat (2026-12-28, `docs/bloc-a-closure`):** taula
   `architecture.md` post-separació, `security.md` (creencials/dades
   personals/límits de l'agent), `CURRENT_STATE.md` de l'arrel absorwit i
@@ -58,6 +61,8 @@
 - **Credenciales:** solo dev local; mai a `.memory` (regla 6).
 
 ## Recuerdos v1 (shared-memory, project `videoteca`)
+- `convention/f95dc9ab…` — «Preservar la branch head de cada PR merged»
+  (**v2, 2026-12-28**).
 - `failure/0bb425ae…` — «MariaDB sense init mount: BD buida en una màquina
   neta» (**v2, 2026-12-28**).
 - `task_state/23b5ab04…` — «Bloc A tancat: docs/bloc-a-closure» (**v1,

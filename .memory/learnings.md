@@ -181,3 +181,15 @@
   volum de dades buit). Verificat amb volum de part (`docker run` + volum
   nou): 5 taules, 1000 pel·lícules, 16 gèneres. Duplicat de l'arrel esborrat;
   `docker compose config` valida el bind.
+- **No esborrar la branch head de la PR un cop merged — el professor
+  mira els canvis per les branches (2026-12-28):** des del merge del PR #2
+  es van esborrar del remote `origin/docs/bloc-a-closure` i
+  `origin/bugfix/pipeline-e2e-mail` (infra) com a «neteja opcional». Però el
+  lliurament s'avalua mirant **les branches al GitHub**: una branch esborrada
+  = l'historial de canvis de la PR es torna opac. **Regla:** des del merge
+  s'esborra només la branch **local**; la head del remote **es conserva**.
+  Si un agent l'esborra: el tip es recupera del merge commit
+  (`git rev-parse <merge>^2`) i es torna a pushar
+  (`git push origin <sha>:refs/heads/<branch>`). Restauració feta 2026-12-28:
+  infra `docs/bloc-a-closure` @ `ecb33e5`, `bugfix/pipeline-e2e-mail` @
+  `e58bb3c`; notifications (`b9490ac`) i movies (`a37bc3e`) mai les van perdre.
