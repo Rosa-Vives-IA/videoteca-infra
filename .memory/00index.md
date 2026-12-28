@@ -7,12 +7,12 @@
 ## Documentos
 | doc | líneas | qué contiene | secciones (##) |
 |-----|-------:|--------------|----------------|
-| `architecture` | 65 | stack, topología, reglas de red/Eureka, capa Spring Boot | Ver visión general · topología · servicios · Reglas · Regla de capas |
-| `current-state` | 490+ | estado del stack tras cada tarea (con evidencia) | **Cambio 2026-12-28 (3) (pipeline E2E cerrado: NPE Map.copyOf + Eureka notifications + SMTP Mailpit)** · Cambio 2026-12-28 (1) (fix CORS /nova-pelicula) · Cambio 2026-12-28 (2) (Mailgun) · Cambio 2026-12-27 (2) · Cambio 2026-12-18 … · **Governance SPEC-014 (PRs/revisiones/merge)** |
+| `architecture` | 73 | stack, topología, reglas de red/Eureka, capa Spring Boot | Ver visión general · topología · servicios · Reglas · Regla de capas |
+| `current-state` | 114 | estado del stack tras cada tarea (con evidencia) | **Cambio 2026-12-28 (4) (tancament documental Bloc A)** · Cambio 2026-12-28 (3) (pipeline E2E cerrado: NPE Map.copyOf + Eureka notifications + SMTP Mailpit)** · Cambio 2026-12-28 (1) (fix CORS /nova-pelicula) · Cambio 2026-12-28 (2) (Mailgun) · Cambio 2026-12-27 (2) · Cambio 2026-12-18 … · **Governance SPEC-014 (PRs/revisiones/merge)** |
 | `databases` | 32 | decisions de BD, accés, esquema | MariaDB · Credencials (dev) · Esquema (**init automàtic** via compose) · Uso microservicios |
 | `decisions` | 80 | decisiones técnica (bullets, sin secciones) | — |
-| `learnings` | ~180 | errores corregidos, documentados e indexados | + init mount MariaDB 2026-12-28 · Map.copyOf 2026-12-28 · application.yml indentat (Eureka) · Mailpit substitueix Mailgun |
-| `security` | 45 | **nou (2026-12-28):** credencials, dades personals, límits de l'agent | Credencials dev-only · Dades personals · Què no pot fer un agent sense permís |
+| `learnings` | 183 | errores corregidos, documentados e indexados | + init mount MariaDB 2026-12-28 · Map.copyOf 2026-12-28 · application.yml indentat (Eureka) · Mailpit substitueix Mailgun |
+| `security` | 53 | **nou (2026-12-28):** credencials, dades personals, límits de l'agent | Credencials dev-only · Dades personals · Què no pot fer un agent sense permís |
 | `videoteca/*` | — | recuerdos v1 del MCP `shared-memory` (1 archivo por `memory_write`) | per categoría |
 
 ## Hechos clave (TL;DR)
