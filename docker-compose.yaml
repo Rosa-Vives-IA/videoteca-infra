@@ -28,6 +28,11 @@ services:
     volumes:
       # Named volume gestionat per Docker (declarat en la secció global `volumes:`).
       - mariadb_data:/var/lib/mysql
+      # Esquema + dades inicials (5 taules, 1000 pel·lícules, 16 gèneres).
+      # L'entrypoint de MariaDB executa els *.sql d'aquest directori només al
+      # primer init (amb el volum de dades buit). Verificat 2026-12-28 amb un
+      # volum de part: 5 taules / 1000 pelicules / 16 generos.
+      - ./resources/mariadb:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
