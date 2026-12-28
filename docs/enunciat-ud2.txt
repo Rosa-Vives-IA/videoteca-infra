@@ -1,0 +1,340 @@
+Examen de la unitat 2
+Videoteca: arquitectura, governança de la IA i traçabilitat
+
+Nom i llinatges:
+Organització de GitHub:                                       Data de lliurament:
+Curs d’especialització en intel·ligència artificial, 2026-27. Pràctica avaluable. Puntuació màxima: 10 punts.
+
+
+Objectiu
+La Videoteca és una aplicació de microserveis que mantindrà un equip de desenvolupament amb l’ajuda d’agents
+d’IA. A classe heu decidit l’arquitectura i la base de dades, heu creat l’arnès de governança i heu fet que l’alta d’una
+pel·lícula enviï un correu a través de Kafka.
+
+Heu de lliurar aquest treball acabat i coherent (bloc A) i ampliar-lo amb quatre parts noves que heu de resoldre pel
+vostre compte (bloc B).
+
+
+Repartiment dels punts
+  Part                                                                                                            Punts
+
+  Bloc A. Treballat a classe                                                                                        5,00
+
+  A1. Arnès de governança coherent                                                                                  2,50
+
+  A2. Decisions d’arquitectura i de base de dades                                                                   0,75
+
+  A3. Metodologia: especificació, TDD i pull requests                                                               1,00
+
+  A4. Alta de pel·lícula amb avís per correu                                                                        0,75
+
+  Bloc B. Parts noves                                                                                               5,00
+
+  B1. Logs per Kafka i Elasticsearch                                                                                1,50
+
+  B2. Millores de l’arnès amb mecanisme de comprovació                                                              1,50
+
+  B3. Funnel propi                                                                                                  1,25
+
+  B4. Repositori infra separat dels serveis                                                                         0,75
+
+  Total                                                                                                           10,00
+
+El desplegament a l’ordinador del professor no suma punts, però en pot restar fins a 1,5.
+
+
+Condicions generals
+    Partiu de la videoteca de classe i mantingueu-ne la base: microserveis en Java amb Spring Boot, frontend en Vue
+    (Nuxt), Eureka, gateway i Kafka.
+    Cada servei té el seu repositori de GitHub. Un repositori més, anomenat infra, conté l’arnès i l’arquitectura del
+    sistema (Docker Compose).
+    Podeu treballar amb agents d’IA, sempre dins les normes del vostre arnès.
+    No pugeu cap credencial real a cap repositori. Tampoc no pot quedar a l’historial de Git.
+    Només puntua el que es pot comprovar. Un fitxer que existeix però que no es carrega o no s’executa no acredita
+    el requisit.
+
+
+
+
+Unitat 2 | Videoteca | Enunciat per a l’alumnat                                                                       1/6
+Sistema que heu de lliurar
+
+
+                                                                                             topic
+  navegador              frontend             gateway                    movies                                    notifications
+                                                                                         esdeveniments
+
+
+
+
+                                                                        MariaDB                                       correu
+
+
+                                                                                            Kafka
+
+                                           base de dades            servei del funnel
+                                                                                                                   Elasticsearch
+
+
+
+
+                                                                                             topic
+                                                    tots els microserveis Java                                         logs
+                                                                                            de logs
+
+
+
+    Fet a classe          Nou en aquesta pràctica
+
+Per claredat no hi surten eureka, on es registren els microserveis, ni actors i kafka.
+
+
+
+Bloc A. Treballat a classe
+
+A1. Arnès de governança coherent 2,5 punts
+L’arnès és el conjunt de normes i eines amb què un equip treballa amb agents d’IA: AGENTS.md, regles, skills, ordres
+(commands), plugins i memòria compartida. És la part més important del bloc A. No es valora quants fitxers té, sinó
+que totes les peces encaixin entre elles i amb el codi.
+
+  Requisit                                                                                                                     Punts
+
+  Sense contradiccions. Les normes, la memòria i el codi diuen el mateix sobre noms, ubicacions, ports,                            1,00
+  tecnologies i fluxos, també després de separar els repositoris.
+
+  Càrrega real. Totes les regles, skills, ordres i plugins arriben a l’agent quan treballa. Expliqueu com ho heu                   0,60
+  comprovat.
+
+  Cobertura. Recull l’arquitectura, les bases de dades, la metodologia (A3) i la seguretat: credencials, dades                     0,60
+  personals i què no pot fer un agent sense permís.
+
+  Normes concretes. Cada norma diu què s’ha de fer i quan, de manera que dues persones l’entenguin igual.                          0,30
+
+
+A2. Decisions d’arquitectura i de base de dades 0,75 punts
+Documenteu-les a infra, amb les alternatives que heu descartat i el motiu.
+
+  Requisit                                                                                                                     Punts
+
+  Arquitectura. Diagrama, serveis amb els seus ports, comunicacions síncrones (HTTP) i asíncrones (topics de                       0,40
+  Kafka), i per què heu triat microserveis, Eureka i una arquitectura orientada a esdeveniments.
+
+  Bases de dades. Motor i esquema de cada una i per què s’adapten a les seves dades. Incloeu-hi                                    0,35
+  Elasticsearch i la base de dades del funnel.
+
+
+
+
+Unitat 2 | Videoteca | Enunciat per a l’alumnat                                                                                      2/6
+A3. Metodologia 1 punt
+Desenvolupeu el bloc B amb la metodologia de classe. S’avalua amb els documents, els commits i les pull requests.
+
+  Requisit                                                                                                        Punts
+
+  Especificació primer. Cada part del bloc B té una especificació amb criteris d’acceptació comprovables,          0,40
+  escrita i aprovada per una persona abans de començar el codi.
+
+  TDD a B1 i B3. Els commits mostren el cicle Red → Green → Refactor: primer la prova que falla, després el        0,30
+  codi mínim que la fa passar i finalment la millora del codi.
+
+  Pull request obligatòria. Tots els canvis del bloc B arriben a main amb una PR de GitHub que enllaça             0,30
+  l’especificació. L’únic commit directe a main és l’inicial de cada repositori.
+
+
+A4. Alta de pel·lícula amb avís per correu 0,75 punts
+  Requisit                                                                                                        Punts
+
+  En crear una pel·lícula des del formulari web, movies la desa i publica un esdeveniment en un topic de Kafka.    0,35
+
+  notifications consumeix l’esdeveniment i envia un correu amb les dades de la pel·lícula. El correu s’ha de       0,40
+  poder veure en local, sense credencials reals (per exemple, amb Mailpit). Una alta rebutjada no envia cap
+  correu.
+
+
+
+Bloc B. Parts noves
+
+B1. Logs per Kafka i Elasticsearch 1,5 punts
+Ara cada servei escriu els logs a la seva consola. Heu de centralitzar-los: cada microservei els envia per Kafka i un
+microservei nou, logs, els desa en un Elasticsearch local.
+
+  Requisit                                                                                                        Punts
+
+  Enviament. Tots els microserveis Java publiquen els seus logs en un topic exclusiu, diferent del topic dels      0,35
+  esdeveniments. L’única excepció possible és el mateix logs.
+
+  Format. Cada log és un JSON amb data i hora, nivell, servei, missatge i, si n’hi ha, l’excepció.                 0,20
+
+  Desament. logs té repositori propi, es registra a Eureka, consumeix el topic i desa cada log a Elasticsearch.    0,55
+  Elasticsearch és un contenidor del Docker Compose i conserva les dades quan es reinicia.
+
+  Consulta. Un endpoint accessible pel gateway permet filtrar per servei i per nivell. Per exemple,                0,20
+  GET /api/logs?service=movies&level=ERROR.
+
+  Robustesa. Si Kafka o Elasticsearch cauen, la resta de serveis continuen responent. logs no entra en bucle       0,20
+  processant els seus propis logs.
+
+
+
+
+Unitat 2 | Videoteca | Enunciat per a l’alumnat                                                                      3/6
+B2. Millores de l’arnès amb mecanisme de comprovació 1,5 punts
+Una norma escrita que ningú no comprova s’acaba incomplint. Afegiu cinc millores a l’arnès, cadascuna amb un
+mecanisme automàtic que falli quan la norma no es compleix. Trieu-les de la taula següent; una de les cinc pot ser
+una proposta vostra.
+
+  Norma                                    Problema que resol                      Exemple de mecanisme
+
+  1. Especificació abans del               Arriba codi sense criteris              Check a la PR: falla si canvia src/ i no hi ha
+  codi                                     d’acceptació.                           cap especificació enllaçada, amb criteris i
+                                                                                   aprovació.
+
+  2. Proves sempre executades              Hi ha imatges que es construeixen       GitHub Actions amb mvn verify a cada PR i
+                                           amb -DskipTests i serveis sense cap     un check que rebutja skipTests.
+                                           prova.
+
+  3. Cap canvi a main sense PR             Res no impedeix un push directe.        Protecció de la branca, hook pre-push i
+                                                                                   plantilla de PR.
+
+  4. Cap credencial al codi                Una contrasenya o un token acaba a      Gitleaks al pre-commit i al CI.
+                                           l’historial.
+
+  5. Estructura de packages i              La regla existeix, però ningú no la     Prova d’ArchUnit a cada servei Java.
+  noms                                     comprova.
+
+  6. AGENTS.md només l’edita               La regla existeix, però l’agent se la   Permís denegat a la configuració d’OpenCode
+  una persona                              pot saltar.                             i CODEOWNERS a GitHub.
+
+  7. Docker Compose segur                  Ports oberts a la xarxa o imatges       Script sobre docker compose config: ports
+                                           latest.                                 només a 127.0.0.1, versions fixades i
+                                                                                   healthchecks.
+
+  8. Contracte dels                        Un canvi al JSON d’un topic espatlla    JSON Schema a infra i proves de contracte
+  esdeveniments                            el consumidor sense avisar.             al productor i al consumidor.
+
+  9. Memòria al dia                        La memòria descriu un sistema que ja    Check que compara els serveis i els ports del
+                                           no existeix.                            compose amb els de la memòria.
+
+  10. El mateix arnès a tots els           Un agent que només obre movies no       Script de sincronització i check al CI que
+  repositoris                              veu les normes d’infra.                 compara la versió de l’arnès.
+
+
+Cada millora val 0,30 punts:
+
+  Requisit                                                                                                                      Punts
+
+  Norma. És concreta, explica el motiu i diu on s’aplica.                                                                        0,05
+
+  Mecanisme. S’executa sol i bloqueja o falla quan la norma no es compleix. Demanar a l’agent que se’n recordi                   0,20
+  no és un mecanisme.
+
+  Demostració. Un cas que falla i un cas que passa, amb l’enllaç a la PR o la sortida de l’ordre.                                0,05
+
+Per a la norma 3: si el vostre pla de GitHub no permet protegir branques en repositoris privats, feu-los públics o
+combineu el hook amb un check al CI.
+
+
+
+
+Unitat 2 | Videoteca | Enunciat per a l’alumnat                                                                                     4/6
+B3. Funnel propi 1,25 punts
+Un funnel (embut) mostra quants usuaris arriben a cada pas d’un procés i on abandonen. Feu-ne un de senzill per al
+recorregut que va del catàleg a l’alta d’una pel·lícula, on també es puguin consultar totes les interaccions d’un usuari.
+
+   No podeu utilitzar cap llibreria ni servei d’analítica de tercers (Google Analytics, Matomo, PostHog o
+   similars). El codi és vostre i les dades es queden en local.
+
+
+  Requisit                                                                                                               Punts
+
+  Captura. El frontend registra, com a mínim: veure el catàleg, obrir el formulari, enviar-lo, alta correcta i error.     0,40
+  Cada interacció porta el tipus, la pàgina, la data i hora i un identificador d’usuari anònim i aleatori, sense dades
+  personals. Si el registre falla, la web continua funcionant.
+
+  Desament. Les interaccions passen pel gateway i arriben a un microservei, nou o existent, que les desa en               0,35
+  una base de dades. Justifiqueu les dues eleccions. El navegador no crida mai directament el gateway.
+
+  Recorregut d’un usuari. La pàgina /funnel mostra totes les interaccions d’un usuari en ordre cronològic.                0,25
+
+  Resum per passos. La mateixa pàgina mostra quants usuaris han arribat a cada pas i el percentatge respecte              0,25
+  del pas anterior.
+
+Exemple de resum per passos:
+
+  Pas                                               Usuaris      Respecte del pas anterior
+
+  1. Veu el catàleg                                       20                               —
+
+  2. Obre el formulari                                    10                            50 %
+
+  3. Envia el formulari                                     8                           80 %
+
+  4. Alta correcta                                          6                           75 %
+
+
+B4. Repositori infra separat dels serveis 0,75 punts
+A la videoteca de classe, la infraestructura i la carpeta services/ comparteixen repositori. Separeu-les perquè
+l’organització de GitHub quedi així:
+
+  infra                     Docker Compose, dades inicials, arnès, documentació i scripts
+  actors                    eureka      frontend      gateway
+  kafka                     movies      notifications
+  logs                      i els altres microserveis nous que decidiu
+
+
+  Requisit                                                                                                               Punts
+
+  Docker Compose adaptat. El compose d’infra troba cada servei al seu repositori i tot el sistema funciona                0,40
+  junt. Decidiu com ho fa (carpetes germanes, submòduls, imatges publicades…) i documenteu-ho.
+
+  infra sense codi de serveis. Conté tot el que és comú i res del que és propi d’un servei.                               0,15
+
+  Serveis independents. Cada repositori té el seu README.md, .gitignore i Dockerfile, i es construeix i                   0,20
+  passa les proves sense fitxers d’un altre repositori.
+
+Ara actors no és al Docker Compose. Si decidiu no afegir-l’hi, indiqueu-ho al README.md d’infra.
+
+
+
+
+Unitat 2 | Videoteca | Enunciat per a l’alumnat                                                                             5/6
+Desplegament a l’ordinador del professor
+El professor desplegarà el projecte al seu ordinador seguint només el README.md d’infra. Suposeu que hi té Git i
+Docker, i res més. El README.md ha d’incloure:
+
+    Els requisits previs, també la memòria que necessita Docker.
+    Un script, o les ordres exactes i en ordre, per clonar els repositoris i arrencar-ho tot.
+    La configuració, amb un .env.example que funcioni sense credencials reals.
+    Les adreces i els ports de cada servei.
+    Els passos per comprovar l’alta, el correu, els logs i el funnel.
+    Com aturar-ho i esborrar-ne les dades.
+
+Ha de funcionar des de zero: sense imatges ni volums previs, i amb les dades inicials carregades automàticament.
+Proveu-ho en un altre ordinador o després d’executar docker compose down -v --rmi all.
+
+  Resultat del desplegament                                                                                Descompte
+
+  Tot funciona seguint el README.md.                                                                                  0
+
+  Funciona, però hi ha un error o un pas que falta a les instruccions i es resol en pocs minuts.                 −0,50
+
+  Només arrenca una part del sistema, o cal modificar el codi o una configuració no documentada.                 −1,00
+
+  No es pot desplegar.                                                                                           −1,50
+
+
+
+Lliurament
+    L’enllaç a l’organització de GitHub, amb accés del professor a tots els repositoris. S’avalua la branca main de
+    cada repositori en la data de lliurament.
+    El fitxer docs/lliurament.md d’infra: per a cada part, d’A1 a B4, on es troba, com es comprova i què ha quedat
+    pendent.
+
+Abans de lliurar, comproveu que el sistema arrenca des de zero, que les proves passen, que cada mecanisme de
+B2 falla quan ha de fallar i que cap repositori no conté credencials.
+
+
+
+
+Unitat 2 | Videoteca | Enunciat per a l’alumnat                                                                       6/6
+

@@ -191,10 +191,9 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       # URL del servidor Eureka para el registro del cliente.
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka/
-      # --- Mailgun (envío de email, reemplaza a Mailpit/SMTP) ---
-      MAILGUN_API_KEY: ${MAILGUN_API_KEY}
-      MAILGUN_DOMAIN: ${MAILGUN_DOMAIN}
-      MAILGUN_FROM: ${MAILGUN_FROM}
+      # --- SMTP (Mailpit) per al envío de email ---
+      SPRING_MAIL_HOST: mail
+      SPRING_MAIL_PORT: 1025
       # Destinatario de los emails de notificación (alta de película).
       NOTIFICATIONS_MAIL_RECIPIENT: ${NOTIFICATIONS_MAIL_RECIPIENT:-yedan12938@obcma.com}
     ports:
@@ -206,6 +205,8 @@ services:
         condition: service_healthy
       eureka:
         condition: service_healthy
+      mail:
+        condition: service_started
     healthcheck:
       # La imagen eclipse-temurin:25-jre no incluye curl/wget: comprobación TCP.
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8081'"]
@@ -236,18 +237,12 @@ services:
       DB_USER: ${MARIADB_USER:-videoteca}
       DB_PASSWORD: ${MARIADB_PASSWORD:-videoteca_dev}
       # URL del servidor Eureka para el registro del cliente.
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka/
       SPRING_DATASOURCE_USERNAME: ${MARIADB_USER:-videoteca}
       SPRING_DATASOURCE_PASSWORD: ${MARIADB_PASSWORD:-videoteca_dev}
       # URL del publicador (kafka-service): movies-service hace POST
       # /api/messages para publicar eventos en el topic videoteca-events.
       # Nom de servei de la xarxa interna de Compose (port intern 8081).
       KAFKA_SERVICE_URL: http://kafka-service:8081
-      # Credenciales de Mailgun (movies-service no envía email directamente,
-      # solo publica el evento; notifications lo consume y envía por Mailgun).
-      MAILGUN_API_KEY: ${MAILGUN_API_KEY}
-      MAILGUN_DOMAIN: ${MAILGUN_DOMAIN}
-      MAILGUN_FROM: ${MAILGUN_FROM}
       NOTIFICATIONS_MAIL_RECIPIENT: ${NOTIFICATIONS_MAIL_RECIPIENT:-yedan12938@obcma.com}
     ports:
       # Només local (127.0.0.1): el port intern del contenidor és 8083.
@@ -286,6 +281,19 @@ services:
     depends_on:
       gateway:
         condition: service_healthy
+
+  # Mailpit: SMTP de desarrollo para recibir emails de notificación.
+  # Expone SMTP en 127.0.0.1:1025 y UI/API en 127.0.0.1:8025.
+  mail:
+    image: axllent/mailpit:v1.35.1
+    container_name: videoteca_mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    environment:
+      MP_LOG_LEVEL: info
+      MP_SERVER_NAME: localhost
 
 volumes:
   # Named volume persistent per a les dades de MariaDB

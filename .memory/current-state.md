@@ -1,5 +1,26 @@
 # Estado actual — Videoteca (última actualización: 2026-12-28)
 
+## Cambio 2026-12-28 (3): pipeline E2E cerrado — NPE `Map.copyOf` + Eureka de notifications + SMTP Mailpit
+
+### Fix 1: NPE `Map.copyOf` en notifications (payload con nulls)
+- **Problem:** `MovieEventPublisher` feia `put("sinopsis", null)` etc. quan els camps opcionals eren buits. Al SUB, els constructors d'`InboundNotification`/`OutboundNotification` feien `payload = Map.copyOf(payload)`; a Java 25 `Map.copyOf` delega a `Map.ofEntries` → `Objects.requireNonNull` per valor → **NPE** (`InboundNotification.java:43`, via `InboundNotificationService.receive:40`). L'esdeveniment es consumeia però no es creava ni inbound ni outbound (error capturat al listener).
+- **Fix:** (a) als dos records `payload = Collections.unmodifiableMap(new LinkedHashMap<>(payload))` (admet nulls, immutable); (b) `MovieEventPublisher` amb `putIfNotNull` — els camps opcionals null s'omplen del payload.
+- **Fitxers:** `services/notifications/.../domain/InboundNotification.java`, `OutboundNotification.java`, `services/movies/.../service/MovieEventPublisher.java`.
+
+### Fix 2: Eureka de notifications — `application.yml` indentat dins de `spring:`
+- **Problem:** `server:` i `eureka:` estaven indentats dins de `spring:`, per tant eren `spring.server.port` i `spring.eureka.client.*` (inexemples) → el client Eureka caia al default `http://localhost:8761/eureka/` i notifications **no s'registrava** (NOTIFICATIONS absent de l'onada Eureka). L'env var `EUREKA_CLIENT_SERVICEURL_DEFAULTZONE` no n'era prou per treure el default.
+- **Fix:** treure `server:` i `eureka:` a nivell 0 (columna) al `application.yml` de notifications i **rebuild de la imatge** (`docker compose up -d --build notifications`) per tal que el jar inclogui la config nova (ja no cal `docker cp`).
+- **Fix secundari:** esborrats `MAILGUN_API_KEY/DOMAIN/FROM` de la secció `movies-service` del compose (warns de variable no-desada; movies no envia email).
+
+### Verificació (evidence)
+- `GET :8761/eureka/apps` → **4 registres**: GATEWAY, MOVIES, KAFKA, **NOTIFICATIONS** (`603f102e58d2:notifications:8081`).
+- `GET :8090/api/movies` → **200**.
+- `POST :8090/api/movies` (id 1050, camps buits) → 201; `POST :3001/api/movies` via proxy frontend (id 1051) → 200.
+- Logs notifications: «Evento Kafka recibido» (payload **sense nulls**) → «Notificación recibida» → «Email enviado por SMTP: to=r***@gmail.com».
+- `GET :8084/api/v1/notifications/outbound` → 2 × `status=SENT`; inbound → 2 × MOVIE_ADDED.
+- `GET :8025/api/v1/messages` (Mailpit) → **2 missatges** a `rosavivesm@gmail.com`.
+- `docker compose ps` → 11 serveis sans, **sense warns MAILGUN**.
+
 ## Cambio 2026-12-28 (1): fix CORS gèneres a /nova-pelicula
 
 ### Fix: Gèneres no carreguen al `/nova-pelicula` sense refresh + CORS en crear pel·lícula
@@ -44,3 +65,20 @@
 - Genres en /nova-pelicula: 16 gèneres carreguen sense refresh (endpoint `/api/movies/generos` via servidor, sense CORS)
 - Notifications: Mailgun HTTP API desplegat; emails FAILED amb 401 (credencials .env invàlides)
 - Botons: estil global funciona correctament tanto a index com a nova-pelicula
+
+## Governance SPEC-014 (2026-12-28): PRs, revisions i merge
+
+- **Branqa** `bugfix/pipeline-e2e-mail` als 3 repos amb **PR #1** a cada un:
+  notifications (6 commits), movies (2) i infra (spec + compose + memòria + bump).
+- **Especificació:** `docs/specs/SPEC-014-pipeline-e2e-email.md` v1.0,
+  **Approved** 2026-12-28 (Juan); tots els PRs la linken.
+- **Revisions (§3.5–3.6):** QA Agent **PASS** ×3 i Devil's Advocate **PASS** ×3
+  (comentaris als PRs). DA: `withRead`/`withSentAt`/`withFailure` safe en
+  re-entrada, alineació de tests a producció (no l'inrevés) i `.gitmodules`
+  absent (7 gitlinks) → afegit al commit de bump.
+- **Merge:** notifications → movies → infra amb **merge commit** (mai squash:
+  §2 exigeix RED→GREEN→REFACTOR identificable a l'historial). Gitlinks del
+  bump: notifications `ddc7ece`, movies `84baea6`.
+- **TDD:** RED (fix stashed → 3 NPE `Map.copyOf`) → GREEN (3/3) → REFACTOR
+  (javadoc) + alineació de la suite pre-existente (83/83; el `-DskipTests`
+  del Dockerfile n'ocultava 33).

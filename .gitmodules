@@ -1,0 +1,21 @@
+[submodule "services/actors"]
+	path = services/actors
+	url = https://github.com/Rosa-Vives-IA/videoteca-actors.git
+[submodule "services/eureka"]
+	path = services/eureka
+	url = https://github.com/Rosa-Vives-IA/videoteca-eureka.git
+[submodule "services/frontend"]
+	path = services/frontend
+	url = https://github.com/Rosa-Vives-IA/videoteca-frontend.git
+[submodule "services/gateway"]
+	path = services/gateway
+	url = https://github.com/Rosa-Vives-IA/videoteca-gateway.git
+[submodule "services/kafka"]
+	path = services/kafka
+	url = https://github.com/Rosa-Vives-IA/videoteca-kafka.git
+[submodule "services/movies"]
+	path = services/movies
+	url = https://github.com/Rosa-Vives-IA/videoteca-movies.git
+[submodule "services/notifications"]
+	path = services/notifications
+	url = https://github.com/Rosa-Vives-IA/videoteca-notifications.git

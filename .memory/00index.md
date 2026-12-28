@@ -1,75 +1,73 @@
 # 00index — Índice de memoria (Videoteca)
 
 > Índice compacto de `.memory`: léelo al empezar; abre el doc completo solo
-> si necesitas detalle. **Última actualización: 2026-12-27** — regla 9 de
+> si necesitas detalle. **Última actualización: 2026-12-28** — regla 9 de
 > `AGENTS.md`: mantener en sync ante cualquier cambio en `.memory`.
 
 ## Documentos
 | doc | líneas | qué contiene | secciones (##) |
 |-----|-------:|--------------|----------------|
 | `architecture` | 65 | stack, topología, reglas de red/Eureka, capa Spring Boot | Ver visión general · topología · servicios · Reglas · Regla de capas |
-| `current-state` | 317+ | estado del stack tras cada tarea (con evidencia) | Cambio 2026-12-26 (stack en marcha tras reconstruir compose) · Cambio 2026-12-18 (3) (repo `infra` reconstruït, 99 fitxers) · Cambio 2026-12-18 (2) (repo `infra`, reconstruït) · Cambio 2026-12-18 (kafka-ui, 11 servidors) · Cambio 2026-12-15 (fix NPE + destinatario + alta película) · Cambio 2026-12-14 (notifications) · Cambio 2026-12-11 (plugin) · Stack completo · Pendientes |
+| `current-state` | 490+ | estado del stack tras cada tarea (con evidencia) | **Cambio 2026-12-28 (3) (pipeline E2E cerrado: NPE Map.copyOf + Eureka notifications + SMTP Mailpit)** · Cambio 2026-12-28 (1) (fix CORS /nova-pelicula) · Cambio 2026-12-28 (2) (Mailgun) · Cambio 2026-12-27 (2) · Cambio 2026-12-18 … · **Governance SPEC-014 (PRs/revisiones/merge)** |
 | `databases` | 28 | decisiones de BD, acceso, esquema | MariaDB · Credenciales (dev) · Esquema · Uso microservicios |
-| `decisions` | 80 | decisiones técnicas (bullets, sin secciones) | — |
-| `learnings` | ~110 | errores corregidos, documentados e indexados | + fix 2 plugins OpenCode (2026-12-27) + MCP movido a .opencode/mpc/ (2026-12-27) |
+| `decisions` | 80 | decisiones técnica (bullets, sin secciones) | — |
+| `learnings` | ~175 | errores corregidos, documentados e indexados | + Map.copyOf 2026-12-28 · application.yml indentat (Eureka) · Mailpit substitueix Mailgun |
 | `videoteca/*` | — | recuerdos v1 del MCP `shared-memory` (1 archivo por `memory_write`) | por categoría |
 
 ## Hechos clave (TL;DR)
+- **SPEC-014 governance (2026-12-28):** branqa `bugfix/pipeline-e2e-mail`
+  als 3 repos, PR #1 cadascu; QA+DA PASS ×3; merge order notifications →
+  movies → infra (merge commit, TDD a l'historial); `.gitmodules` afegit
+  (7 repos verificados) + bump de gitlinks (`ddc7ece`, `84baea6`).
+- **Pipeline E2E TANCAT (2026-12-28):** `POST /api/movies` → PUB kafka-service
+  → topic `videoteca-events` → SUB notifications → SMTP Mailpit → email a
+  `rosavivesm@gmail.com`. Eureka amb 4 registres (GATEWAY, MOVIES, KAFKA,
+  NOTIFICATIONS); gateway 200; ids 1050/1051 → 2×SENT, Mailpit total=2.
 - **Alta de película (2026-12-15):** `/nova-pelicula` → `POST /api/movies`
   (frontend → gateway → movies-service) → INSERT + **PUB** kafka-service →
-  topic `videoteca-events` → **SUB** notifications → email a
-  `rosavivesm@gmail.com` (Mailpit dev). Informe:
-  `docs/informes/2026-12-14-alta-pelicula-kafka-email.md`.
+  topic `videoteca-events` → **SUB** notifications → email (Mailpit dev).
+  Informe: `docs/informes/2026-12-14-alta-pelicula-kafka-email.md`.
+- **SMTP = Mailpit (2026-12-28):** contenedor `mail`
+  (`axllent/mailpit:v1.35.1`, 1025 SMTP / 8025 UI). `MailgunSender` usa
+  `JavaMailSender`; `MAILGUN_*` esborrats del compose.
 - **Contrato** `GET /api/movies`: `{id, titulo, anio_estreno,
-  duracion_minutos, genero_id, genero_nombre}`; catálogo 1002 filas.
-- **Kafka UI (2026-12-18):** `kafka-ui` al compose (`provectuslabs/kafka-ui:
-  v0.7.2`), `127.0.0.1:8085:8080`, clúster `videoteca` via `kafka:19092`;
-  healthcheck `wget /actuator/health` (Alpine, **sense bash** → `/dev/tcp`
-  feia exit 127). Informe: `docs/informes/2026-12-18-kafka-ui.md`.
-- **Repo `infra` (2026-12-18):** `desenvolupament_juan/infra/` →
-  `github.com/rvives948/infra` (private, `99ae699`): estat actual del
-  projecte menys `services/` (7 repos propis) i generades; **99 fitxers**
-  (incloent `METODOLOGIA.md`). El compose referencia `./microservices/*` i
-  `./services/frontend` (a restaurar/externalizar). Record:
-  `decision/38aacd36…` (**v4**).
+  duracion_minutos, genero_id, genero_nombre}`; catálogo 1000+ filas.
+- **Kafka UI (2026-12-18):** `127.0.0.1:8085:8080`, clúster `videoteca` via
+  `kafka:19092`; healthcheck `wget /actuator/health` (Alpine, **sense bash**).
 - **11 contenedores**, puertos solo 127.0.0.1: 3001 frontend · 8090 gateway ·
   3306 mariadb · 9092 kafka (host) · 8761 eureka · 8080 phpmyadmin · 8083
   movies-service · 8082 kafka-service · 8084 notifications · 1025/8025 mail ·
   8085 kafka-ui.
-- **Regla de capas:** REST → servicio → repositorio (los 3 la cumplen;
-  `architecture/1e866d1d…` v3); `ddl-auto=none`, movies-service escribe.
+- **Regla de capas:** REST → servicio → repositorio; `ddl-auto=none`,
+  movies-service escribe.
 - **Reglas de red:** dentro de Compose, nombres de servicio (nunca 127.0.0.1);
-  Eureka `defaultZone` camelCase; healthchecks Java con `bash /dev/tcp`.
+  Eureka `defaultZone` camelCase; healthchecks Java amb `bash /dev/tcp`.
 - **Trampas conocidas** (ver `learnings`): 502 frontend = sin instancia en
-  Eureka; imagen stale → `docker compose up -d --build <svc>`; Hibernate
-  `YEAR(4)` → `java.time.Year`; placeholder Spring `:-` devora el guionet;
-  `server/api/` en subdirectorio → `../../utils`; gateway LB stale tras
-  recrear servicio (500/SERVFAIL).
-- **Fix NPE nulls (2026-12-15):** payloads amb `null`s reventaven `Map.copyOf` al SUB → email perdut (`learnings`, `failure/3b6cc121…`).
-- **Credenciales:** solo dev local; nunca en `.memory` (regla 6).
+  Eureka; imagen stale → `docker compose up -d --build <svc>`; `Map.copyOf`
+  revent amb nulls; `application.yml` amb claus `server:`/`eureka:`
+  **indentades dins de `spring:`** → Eureka cau a localhost; placeholder
+  Spring `:-` devora el guionet; `server/api/` en subdirectori → `../../utils`;
+  gateway LB stale (500/SERVFAIL).
+- **Credenciales:** solo dev local; mai a `.memory` (regla 6).
 
 ## Recuerdos v1 (shared-memory, project `videoteca`)
-- `architecture/1e866d1d…` — «Regla de capas Spring Boot» (**v3**, 2026-12-15):
-  movies-service pasa a cumplirla (controller → service → repository).
-- `decision/ab5b9715…` — «Alta de película: … → email» (v2, 2026-12-15):
-  PUB vía kafka-service, contracte `InboundCreateRequest`, Mailpit.
+- `solution/7c71bd87…` — «Pipeline E2E tancat: NPE Map.copyOf + Eureka +
+  SMTP Mailpit» (**v1, 2026-12-28**).
+- `task_state/e0aaf3f0…` — «Pipeline E2E … TANCADA» (**v1, 2026-12-28**).
+- `failure/3b6cc121…` — «Payload amb nulls → NPE `Map.copyOf`» (**v2**,
+  2026-12-15 + renaixement 2026-12-28).
+- `architecture/1e866d1d…` — «Regla de capas Spring Boot» (v3, 2026-12-15).
+- `decision/ab5b9715…` — «Alta de película: … → email» (v2, 2026-12-15).
 - `failure/37c8b6aa…` — «Email a `-habol…`: placeholder `:-`» (v2, 2026-12-15).
-- `failure/3b6cc121…` — «Payload amb nulls → NPE `Map.copyOf`» (v1, 2026-12-15).
-- `task_state/c55ab7f8…` — «Alta de pel·lícula … TANCADA» (**v4**, 2026-12-15).
-- `decision/d67f89e1…` — «Plugin OpenCode V2 de memoria compartida» (v1, 2026-12-14).
+- `task_state/c55ab7f8…` — «Alta de pel·lícula … TANCADA» (v4, 2026-12-15).
+- `decision/d67f89e1…` — «Plugin OpenCode V2 de memoria compartida» (v1).
 - `decision/f00fd800…` — «Contenidor kafka-ui al compose» (v1, 2026-12-18).
-- `failure/bf44f188…` — «Kafka UI (Alpine) sense bash: exit 127» (v1, 2026-12-18).
-- `decision/38aacd36…` — «Repositori `infra`: …menys `services/`» (**v4**, 2026-12-18).
+- `failure/bf44f188…` — «Kafka UI (Alpine) sense bash: exit 127» (v1).
+- `decision/38aacd36…` — «Repositori `infra`: …menys `services/`» (v4).
 
 ## Mantenimiento de este índice
-- **Regla 9 de `AGENTS.md`:** ante cualquier cambio en `.memory` (MCP
-  `shared-memory` o edición directa), refresca las líneas y hechos afectados
-  de este índice; tras una lectura, corrígelo si está desactualizado.
-- MCP activo: **`shared-memory`** (plugin `opencode-md-memory-v1`, project
-  `videoteca`): cada `memory_write` crea `.memory/videoteca/<categoría>/<uuid>.md`;
-  no toca los documentos de tema (regla 10). Comptar amb el fet que el
-  `MEMORY_ROOT` de l'`opencode.json` apunta a
-  `…/videoteca (2)/videoteca/.memory` (arbre espel·lí creat el 2026-12-18):
-  **mantenir sincronitzat** l'arbre del workspace i el de `(2)` (records +
-  docs de tema) per evitar divergències.
-- Formato objetivo: **< 60 líneas** (resume, no copies docs); si un doc canvia, actualitza la taula i la data.
+- **Regla 9 de `AGENTS.md`:** ante qualsevol canvi a `.memory` (MCP
+  `shared-memory` o edició directa), refresca les línies i fets afectats;
+  format objectiu **< 60 línies**.
+- MCP actiu: **`shared-memory`** (project `videoteca`): cada `memory_write`
+  crea `.memory/videoteca/<categoría>/<uuid>.md`; no toca els docs de tema.
