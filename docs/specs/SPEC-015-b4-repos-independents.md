@@ -4,9 +4,9 @@
 |---|---|
 | ID | SPEC-015 |
 | Versió | 1.0 |
-| Estat | **Proposed** (pendent d'aprovació humana) |
-| Data d'aprovació | — |
-| Aprovació humana | — |
+| Estat | **Approved** |
+| Data d'aprovació | 2026-12-28 |
+| Aprovació humana | Stakeholder (evidència: chat, 2026-12-28, abans de començar els commits del restant) |
 | Stakeholders | — |
 | Fonts | `docs/enunciat-ud2.txt` (B4), matriu d'arxius de `services/*`, `.gitmodules`, `docs/lliurement.md`, PR #2 (`README.md` d'infra) |
 
@@ -157,5 +157,5 @@ merge commit; branches conservades.
 
 ## Aprovació
 
-- [ ] Aprovació humana — data i evidència (chat/PR) → omplir la taula de la
-  capçalera (`Estat: Approved`, data, aprovació).
+- [x] Aprovació humana — 2026-12-28, evidència: chat (aprovació de SPEC-015
+  abans de començar els commits del restant); taula de la capçalera omplida.
