@@ -47,7 +47,3 @@
 
 # --- Java ---
 *.class
-
-.videoteca-simple.sql
-
-.services/

@@ -169,3 +169,15 @@
 - **`application.yml` de notifications: `server:`/`eureka:` indentats dins de `spring:` (2026-12-28)**: El YAML seguit `eureka.client.service-url.defaultZone` per terra: `server:` i `eureka:` estaven a l'atzar sota `spring:`, per tant eren `spring.server.port` i `spring.eureka.client.*` — claus que no existeixen. El client Eureka feia fallback a `http://localhost:8761/eureka/` i NOTIFICATIONS **desaparella del registry**. L'env var `EUREKA_CLIENT_SERVICEURL_DEFAULTZONE` estava posada pero **no n'era prou** (el binding d'aquesta forma no re-tenia l'ona de default). Fix: treure `server:`/`eureka:` a columna 0 + **rebuild de la imatge** (`docker compose up -d --build notifications`) perquè el jar inclogui el `src/main/resources/application.yml` nou. Ensafat: `docker cp` d'un `application.yml` extern NO era suficient sense restart/posterior, i el que resol finalment és que el jar portés la config bona. Verificació: `GET :8761/eureka/apps` → GATEWAY, MOVIES, KAFKA, NOTIFICATIONS.
 - **Mailpit substitueix Mailgun al stack (2026-12-28)**: Decisió: SMTP local (contenedor `mail` = `axllent/mailpit:v1.35.1`, 1025/8025) en lloc de l'API HTTP de Mailgun. `MailgunSender` reescrit amb `JavaMailSender`/`SimpleMailMessage` (nom mantat: és només de la classe); `spring-boot-starter-mail` al pom; config `spring.mail.*` (host `mail`, port 1025, auth/STARTTLS off); del compose i `.env` es van esborrar `MAILGUN_API_KEY/DOMAIN/FROM`. Evidència: `curl :8025/api/v1/messages` → 2 × `SENT` a `rosavivesm@gmail.com` desant de POST `/api/movies` (directe i via proxy del frontend).
 
+- **MariaDB no tenia init mount: BD buida en una màquina neta (2026-12-28)**:
+  El compose muntava `mariadb_data:/var/lib/mysql` però **mai** s'hi muntava
+  `resources/mariadb/` — és a dir, `videoteca-simple.sql` existia al repo però
+  **res el carregava** (l'enunciat: «un fitxer que no s'executa no
+  acredita el requisit»). En una màquina neta (l'ordinador del professor) el
+  volum neix buit, l'entrypoint no troba `*.sql` i la BD queda **buida**. El
+  `videoteca-simple.sql` de l'arrel era un duplicat byte a byte (6821 línies)
+  que no referenciava res. Fix: mount `./resources/mariadb:/docker-entrypoint-initdb.d:ro`
+  (l'entrypoint de MariaDB només executa els `*.sql` al primer init, amb el
+  volum de dades buit). Verificat amb volum de part (`docker run` + volum
+  nou): 5 taules, 1000 pel·lícules, 16 gèneres. Duplicat de l'arrel esborrat;
+  `docker compose config` valida el bind.

@@ -13,7 +13,11 @@
 - Usuari d'aplicació: `videoteca` (variables `MARIADB_USER`/`MARIADB_PASSWORD`).
 
 ## Esquema (BD `videoteca`)
-- Esquema maestro: `resources/mariadb/videoteca-simple.sql`.
+- Esquema maestro: `resources/mariadb/videoteca-simple.sql` (Sakila
+  simplificat, 6821 línies). **Init automàtic:** el compose el munta a
+  `/docker-entrypoint-initdb.d` i l'entrypoint de MariaDB l'executa només al
+  primer init (volum de dades buit). El `videoteca-simple.sql` de l'arrel era
+  un duplicat idèntic: esborrat el 2026-12-28 (branch `docs/bloc-a-closure`).
 - Tablas: `actor`, `director`, `genero`, `pelicula`, `pelicula_actor`.
 - `pelicula`: `id`, `titulo`, `sinopsis`, `anio_estreno` (YEAR),
   `duracion_minutos`, `genero_id` (FK), `director_id` (FK, nullable).
