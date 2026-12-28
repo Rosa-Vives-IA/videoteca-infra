@@ -26,6 +26,14 @@
   README d'infra alineat.
 - **Decisió (FR-3):** submòduls amb SHA pin; descartades carpetes germanes i
   imatges publicades (memory `decision` + `architecture.md` + lliurement).
+- **Infra PR #4** (`feature/b4-repo-files` → merge `ea61368`): SPEC-015 +
+  bump gitlinks + memòria + lliurement; QA+DA PASS. **Bateria AC-2/3/4:**
+  5× `mvn -q verify` aïllat exit 0 (eureka/gateway/kafka/movies/notifications;
+  `target/` esborrat primer — notifications tenia `.class` root: `rm` va
+  fallar pero surefire mostra 6/6 classes actuals, 83/83); `docker build`
+  actors (exit 0, `/app/app.jar`) + frontend (exit 0). **AC-7 smoke:**
+  compose 11 Up, `POST /api/movies` → 201 (id 1056), Mailpit 6→7, outbound
+  SENT. **AC-5:** gitlinks == origin/master ×4. B4 **Tancat** (0,75).
 
 ## Cambio 2026-12-28 (3): pipeline E2E cerrado — NPE `Map.copyOf` + Eureka de notifications + SMTP Mailpit
 
