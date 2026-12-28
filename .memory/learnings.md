@@ -1,0 +1,167 @@
+# Aprendizajes — Videoteca
+
+- **502 en el frontend = el gateway no tiene instancia upstream.** El
+  frontend convierte cualquier fallo al llamar al gateway en un 502
+  "Gateway no disponible" (`server/api/movies.get.ts`). El 503 real viene del
+  gateway cuando la ruta `lb://` no resuelve ninguna instancia en Eureka.
+  Causa típica: el microservicio no está en `docker-compose.yaml` (no arranca
+  y no se registra) o su `spring.application.name` no coincide con el id de
+  la ruta.
+- **La clave de Eureka debe ser camelCase `defaultZone`** en el map
+  `service-url`: el cliente la busca literalmente; `default-zone` no encaja y
+  el registro cae a `localhost:8761`.
+- **Dentro de Docker Compose no se usa `127.0.0.1` para alcanzar otros
+  servicios**: se usa el nombre del servicio (p. ej. `mariadb:3306`,
+  `eureka:8761`, `kafka:19092`). El binding `127.0.0.1:3306:3306` del host no
+  impide la comunicación entre contenedores de la misma red.
+- **Hibernate 6 mapea la columna `YEAR(4)` de MariaDB a `java.time.Year`**;
+  Jackson serializa `Year` como número JSON (compatible con el tipo
+  `anio_estreno: number | null` del frontend).
+- **Imagen stale**: el gateway en ejecución llevaba una ruta a
+  `movies-service` que ya no estaba en el `application.yml` actual — la
+  imagen se había construido con código anterior. Al cambiar configuración de
+  un servicio hay que reconstruir su imagen (`docker compose up -d --build <svc>`).
+- **`ctx.mcp.transform` en OpenCode V2 ejecuta su callback de forma perezosa
+  (2026-12-11, plugin `memoria-compartida`).** El callback no se dispara al
+  registrar el transform durante `setup()`: se ejecuta solo cuando el registro
+  MCP se consume, ya después de que `setup()` haya resuelto. No sirve, por
+  tanto, para obtener la configuración de un servidor MCP en el arranque de un
+  plugin. Solución verificada: leer `opencode.json` (o `.jsonc`/`.json5`) de
+  disco, buscar `mcp.servers["<nombre>"]` en la ubicación y en los directorios
+  padre, y arrancar el servidor con el mismo `command`/`cwd`/`MEMORY_ROOT`.
+  Evidencia: en `opencode.log` no aparece `failed to load plugin` para
+  `memoria-compartida` tras el cambio, y se arrancó un proceso hijo del
+  servidor `shared-memory` con `MEMORY_ROOT=…/videoteca/.memory` correcto.
+- **Placeholder de Spring: el separador és `:`, no `:-`** (2026-12-15).
+  `${NOTIFICATIONS_MAIL_RECIPIENT:-habol31877@celebgp.com}` (estil shell)
+  NO porta default buit sinó que agafa tota la cadena com a valor per
+  defecte — inclos el guionet: el recipient resultant fou
+  **`-habol31877@celebgp.com`**. Matís: el listener de Kafka
+  crida `OutboundNotificationService.send(...)` directament (no passa per
+  `@Valid @RequestBody` del controller), per la qual cosa la validació
+  `@Email` de `OutboundSendRequest.to` no s'executava i el valor erroni va
+  arribar a Mailpit. Correcció: `${VAR:defecte}` (un sol `:`). Verificar
+  sempre el recipient al llistat outbound / a Mailpit, no només el `SENT`.
+- **Fitxers de `server/api/` en subdirectori: el relatiu s'endinsa un
+  nivell més** (2026-12-15). `server/api/movies/generos.get.ts` ha d'importar
+  `../../utils/gateway` (no `../utils/gateway`): el build de Nitro va petar a
+  `npm run build` amb `RollupError: Could not resolve "../utils/gateway"`.
+  Els arxius a l'arrel de `server/api/` (com `movies.post.ts`) usen `../`.
+- **Constructor `protected` d'una entity JPA no s'usa d'un altre paquet**
+  (2026-12-15). `MoviesService.crear()` feia `new Pelicula()` i el
+  constructor sense arguments és `protected` (JPA) → compile error
+  `Pelicula() has protected access`. Solució: constructor de creació públic
+  `Pelicula(titulo, sinopsis, anioEstreno, duracionMinutos, generoId)` i
+  id generat per `@GeneratedValue(IDENTITY)`. Truc per estalviar build:
+  compilar localment amb `docker run --rm -v …:/build -v ~/.m2:/root/.m2
+  maven:3.10-eclipse-temurin-25 mvn -q -DskipTests compile` abans del
+  `docker compose up --build`: si compila en 30 s, l'etapa de Maven del
+  Dockerfile també compilarà (les capes de dependències ja van en cache).
+- **Payload amb `null` = email mort: `Map.copyOf` reventava el listener**
+  (2026-12-15). Un d'alta amb any/duració/sinopsis buits deixa
+  `anio_estreno: null`, `duracion_minutos: null`, `sinopsis: null` al
+  payload de l'event (`MovieEventPublisher` feia `put` amb nulls). Els records
+  de notifications invariant feien `payload = Map.copyOf(payload)` i
+  `Map.copyOf` **rebuta tots els valors no-nuls** → `NullPointerException` al
+  constructor. A `InboundNotification` (línia 43) el NPE a `receive()` moria
+  el listener **abans** de `notifyMovieAdded` (l'email ni s'encarava
+  d'arribar al service). A `OutboundNotification` (línia 55) el NPE era a
+  `send()` en construir el record `pending`, **fora** del try/catch
+  d'`attemptDelivery` → no es persistia ni `SENT` ni `FAILED`. El
+  `DefaultErrorHandler` de spring-kafka reintentava el mateix missatge ~10×
+  (backoff ~500 ms) i el llançava (`... exhausted for videoteca-events-0`):
+  **pèrdua silenciosa** (inbound persistit —el repo és en memòria i el
+  `@Transactional` no-op—, zero outbound, zero mail a Mailpit). Correcció
+  dual: (a) als dos records
+  `Collections.unmodifiableMap(new LinkedHashMap<>(payload))` (admet nulls i
+  immutables); (b) `MovieEventPublisher.putIfNotNull` omite els camps
+  opcionals absents. Diagnostics: mirar `docker logs` del listener
+  («Evento Kafka recibido» repetit + `exhausted`) i `/notifications/outbound`
+  buit, no només Mailpit. Trap: hi ha una còpia legacy
+  `services/notifications/` (`cat.politecnicllevant.videoteca`) **fora del
+  compose**; el viu és `notifications/` (`com.videoteca.notifications`).
+- **Gateway stale en recrear un servei: 500 + SERVFAIL** (2026-12-15). En
+  recrear `movies-service` (container nou, IP nova), el gateway va seguir
+  amb la instància vella a la cache del LoadBalancer → `POST /api/movies`
+  500 (`io.netty...DnsErrorCauseException: Query failed with SERVFAIL`)
+  durant ~1-2 min. El mateix POST de després tornava 201 sense canviar res.
+  Solució: esperar la refresca de la cache o `docker compose restart gateway`.
+- **Kafka UI (Alpine) no té `bash`: el `/dev/tcp` no serveix** (2026-12-18).
+  El healthcheck `bash -c 'exec 3<>/dev/tcp/…'` és el dissenyat per a les
+  imatges `eclipse-temurin:25-jre` (Ubuntu, bash sí). `provectuslabs/kafka-ui`
+  és **Alpine** (`/bin/sh: bash: not found`, exit 127) → el contenidor
+  s'estancava en `health: starting` (failingStreak creixent) si bé la UI ja
+  funcionava (hi ha `wget` i `nc`, no `curl`). Solució: healthcheck HTTP
+  `wget -qO- http://127.0.0.1:8080/actuator/health`. Truc: el nom de la
+  imatge ja **no** és `provectus/kafka-ui` sinó **`provectuslabs/kafka-ui`**
+  (l'API de Docker Hub de `provectus/…` dóna 404 "object not found"); i per
+  triar tag: `hub.docker.com/v2/repositories/provectuslabs/kafka-ui/tags`
+  (l'últim etiquetat és v0.7.2; el paràmetre `ordering=` de l'API també
+  dóna 404). Informe: `docs/informes/2026-12-18-kafka-ui.md`.
+- **Compose build context inexistent (2026-12-26):** tras reconstruir el repo
+  `infra` sin `microservices/` ni `services/`, el `docker-compose.yaml`
+  refería contextos que no existían y faltaban Dockerfiles de `movies` y
+  `notifications`. Comprobación previa obligatoria: `docker compose config`
+  y `ls services/*/Dockerfile` antes de levantar. Corregido apuntando a
+  `services/eureka|gateway|kafka|movies|notifications|frontend` y creando
+  los dos Dockerfiles faltantes (patrón multi-etapa Maven idéntico al resto).
+- **Java `public record Xxx` en fichero `XxxDto.java` falla la compilación**
+  (2026-12-26): Java exige que el nombre del tipo público coincida con el
+  del fichero. Se renombraron los ficheros eliminando el sufijo `Dto`.
+- **`GatewayApplication`/`EurekaApplication` referenciando clases
+  inexistentes** (2026-12-26): `SpringApplication.run(XxxServiceApplication.class)`
+  cuando la clase se llama `XxxApplication` → corregido a la clase propia.
+- **Gateway 503 "No servers available for service: movies"** (2026-12-26):
+  `movies-service` no estaba registrado en Eureka porque carecía de
+  `spring-cloud-starter-netflix-eureka-client` en el `pom.xml` y de la URL
+  `EUREKA_CLIENT_SERVICEURL_DEFAULTZONE`. Sin el cliente Eureka no se registra,
+  el gateway no resuelve `lb://movies` y devuelve 503 (el frontend lo ve como
+  502 "Gateway no disponible"). Corregido añadiendo el cliente Eureka y
+  reiniciando el gateway para refrescar la caché del LoadBalancer.
+- **movies-service conectaba a `localhost:3306` en vez de `mariadb`** (2026-12-26):
+  `application.yml` usaba `${DB_HOST:localhost}` sin que `compose` inyectara
+  `DB_HOST`. Dentro de Compose se debe usar el nombre del servicio
+  (`mariadb`), nunca `127.0.0.1`. Corregido añadiendo `DB_HOST: mariadb` al
+  compose y `server.port: 8083` para que coincida con el puerto mapeado.
+- **movies-service mapeaba a tabla `movies` inexistente** (2026-12-26): el
+  esquema BD usa `pelicula`/`genero` (Sakila simplificado). Se reescribió
+  `movies-service` al esquema correcto: entidad `Movie` → `pelicula`, nueva
+  entidad `Genero` → `genero`, `MovieResponse` con `genero_nombre` resuelto
+  por join JPQL, y `MovieController` con `GET /api/movies/generos`.
+- **Dos plugins OpenCode fallaban al cargar** (2026-12-27): `opencode.log`
+  mostraba `WARN "failed to load plugin"` para ambos.
+  1. `opencode-md-memory-v1`: `Cannot find module './core.mjs'` — el archivo
+     `core.mjs` faltaba en el directorio del plugin (index.ts importa 17
+     símbolos desde él). Se creó
+     `.opencode/plugins/opencode-md-memory-v1/core.mjs` con
+     MemoryMcpClient, extractKeywords, sanitizeProjectId, buildRecallBlock,
+     buildTranscript, analysisPrompt, parseAnalysisJson, appendUpdate,
+     titleSimilar, lastUserMessage, turnStats, withTimeout, clip,
+     CATEGORIES_ES, CATEGORY_TO_MCP, MCP_TO_ES.
+  2. `movies.ts`: `Cannot find package 'mariadb'` — la dependencia npm no
+     estaba instalada. Se creó `.opencode/package.json` con `mariadb` y se
+     ejecutó `npm install` en `.opencode/`.
+   Evidencia: `node --check core.mjs` → OK; `require('mariadb')` → OK.
+- **MCP servidor movido a `.opencode/mpc/`** (2026-12-27): el servidor MCP
+  `shared-memory` (`server.mjs` + `store.mjs`) se trasladó de
+  `.opencode/plugins/opencode-md-memory-v1/memory/` a
+  `.opencode/mpc/`. Se actualizó `opencode.json` (command →
+  `.opencode/mpc/server.mjs`) y el script `mcp` de `package.json`.
+  Evidencia: `tools/list` desde `.opencode/mpc/server.mjs` devuelve las 5
+  herramientas (memory_search, memory_list, memory_read, memory_write,
+  memory_update).
+
+- **Transición Mailpit → Mailgun (2026-12-27)**: Reemplazado el servicio `mail` (Mailpit `axllent/mailpit:v1.35.1`, SMTP puerto 1025) por Mailgun HTTP API. Todas las credenciales y el destinatario ahora vienen desde variables de entorno `.env`: `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, `MAILGUN_FROM`, `NOTIFICATIONS_MAIL_RECIPIENT` (valor por defecto: `yedan12938@obcma.com`). El servicio `OutboundNotificationService` ahora usa `MailgunSender` (llamada HTTP `POST https://api.mailgun.net/v3/{domain}/messages`) en lugar de `JavaMailSender`/`SimpleMailMessage`. Fallos de envío son best-effort: nunca lanzan excepción, el registro persiste con `status=FAILED` y mensaje sanitizado.
+
+- **Alta de película + email (2026-12-27)**: La causa raíz del error al crear película era que `movies-service` carecía de endpoint `POST /api/movies`, repositorios, servicios y `MovieEventPublisher`. Se implementó la capa completa: `MovieController` (POST + 201) → `MoviesService.crear()` (valida género, persiste `Movie`, llama a `MovieEventPublisher`) → evento `MOVIE_ADDED` publicado a `kafka-service:8081/api/messages` → consumido por `KafkaConsumerListener` en `notifications` → `OutboundNotificationService.send()` mediante Mailgun API → email a `NOTIFICATIONS_MAIL_RECIPIENT`. Key fix: `MovieEventPublisher` usa `HttpClient JDK` con timeout 5 s, best-effort (si falla, la película ya quedó guardada; solo se registra warning en log).
+
+- **Constructor `protected` entity JPA en movies-service (2026-12-27)**: `Movie` entity tiene constructor protegido por defecto de JPA; `MoviesService.crear()` usaba `new Pelicula()` → compile error `Pelicula() has protected access`. Solución: constructor público `Pelicula(titulo, sinopsis, anioEstreno, duracionMinutos, generoId)` con `@GeneratedValue(IDENTITY)` para el id.
+
+- **JPQL join con constructor en PeliculaRepository (2026-12-27)**: Se añadió `listarConGenero()` usando `new cat.politecnicllevant.videoteca.dto.MovieResponse(...)` en la query JPQL para resolver `genero_nombre` via join `Pelicula × Genero`, en lugar de solo `genero_id`. Esto coincide con la convención de arquitectura y el tipo esperado por el frontend.
+
+- **Eureka client es obligatorio para lb:// routes (2026-12-27)**: Agregado `spring-cloud-starter-netflix-eureka-client` a `movies-service pom.xml` y `gateway pom.xml`. Sin el cliente Eureka, `movies-service` no se registra, el gateway no resuelve `lb://movies` y devuelve 503 (frontend lo ve como 502 "Gateway no disponible"). La BOM `spring-cloud-dependencies 2025.1.4` gestiona versiones compatibles.
+
+- **Gèners no s'arriben a carregar a `/nova-pelicula` sense refrescar + error CORS (2026-12-28)**: `nova-pelicula.vue` crida al gateway directament des del navegador amb `$fetch(getGatewayUrl() + '/api/movies/generos')`. `gatewayUrl` és una configuració de servidor (`runtimeConfig` privada), no exposada al client, així que el navegador fa una petició cross-origin a `:8090` i el gateway no retorna `Access-Control-Allow-Origin` → error CORS "missing allow origin" i els gèneres no s'arriben a carregar (només apareixen tras refresh, que ho res via SSR). Fix: crear l'endpoint de servidor `server/api/movies/generos.get.ts` que crida al gateway per dalt del servidor (muntant el patró de `movies.get.ts`, import `../../utils/gateway` per estar en subdirectori) i afegir `fetchGenresFromGateway()` a `server/utils/gateway.ts`. `nova-pelicula.vue` ara fa `$fetch('/api/movies/generos')` (misma origen, sense CORS) mantenint la key dinàmica `useAsyncData` + `watch(route.path)` per recarregar en navegació client. Build de Nuxt OK (`routes/api/movies/generos.get.mjs` generat).
+
+- **Notifications no enviava emails: codi SMTP antic + fallos de compilació Maven (2026-12-28)**: El contenidor `notifications` portava una imatge del 7 de nov amb JavaMail SMTP (faltava servidor SMTP tras Mailpit). El codi font ja tenia `MailgunSender` (HTTP API) però no es desplegava. Fix de compilació (3 errors): (1) `GlobalExceptionHandler` usava DTOs del paquet `dto` sense importar-los — afegits 5 imports. (2) `KafkaConsumerListener.parse()` llança `JsonProcessingException` no declarat — afegit `throws JsonProcessingException`. (3) `@ConfigurationProperties` de `MailgunProperties`/`KafkaProperties` no es registrava com a bean — afegit `@EnableConfigurationProperties(...)` a `NotificationsApplication.java` i el bloc `mailgun` es va moure a `notifications:` en `application.yml` (el prefix era `notifications.mailgun`, no `spring.mailgun`). `mvn package` OK i `docker compose up -d --build notifications` desplegat. Result: emails retornen `FAILED` amb "Fallo de envío de email" (Mailgun 401 per credencials `.env` invàlides). El codi funciona; cal credencials Mailgun vàlides.
+

@@ -1,0 +1,46 @@
+# Estado actual — Videoteca (última actualización: 2026-12-28)
+
+## Cambio 2026-12-28 (1): fix CORS gèneres a /nova-pelicula
+
+### Fix: Gèneres no carreguen al `/nova-pelicula` sense refresh + CORS en crear pel·lícula
+- **Problem:** `nova-pelicula.vue` cridava al gateway directament des del navegador amb `$fetch(getGatewayUrl() + ...)` tant per GET gèneres com per POST crear pel·lícula. `gatewayUrl` és `runtimeConfig` privada (no exposada al client), així que el navegador feu peticions cross-origin a `:8090` i el gateway no retorna `Access-Control-Allow-Origin` → error CORS "missing allow origin".
+- **Fix:** 1) Creat endpoint de servidor `server/api/movies/generos.get.ts` que crida al gateway per dalt del servidor (patró de `movies.get.ts`, import `../../utils/gateway` per estar en subdirectori). 2) Afegit `fetchGenresFromGateway()` a `server/utils/gateway.ts`. 3) `nova-pelicula.vue` GET gèneres ara fa `$fetch('/api/movies/generos')` (misma origen, sense CORS). 4) `nova-pelicula.vue` POST crear pel·lícula ara fa `$fetch('/api/movies')` (endpoint de servidor `movies.post.ts` que proxya al gateway), sense `getGatewayUrl()`. Mantenint key dinàmica `useAsyncData` + `watch(route.path)` per recarregar en navegació client.
+- **Result:** Els gèneres carreguen al navegar clientïeu al `/nova-pelicula` sense refrescar i sense error CORS; la creació de pel·lícula tampoc té CORS.
+- **Fitxers modificats:** `services/frontend/server/utils/gateway.ts`, `services/frontend/server/api/movies/generos.get.ts` (nou), `services/frontend/pages/nova-pelicula.vue`
+- **Verificació:** `npm run build` completat sense errors; ruta `routes/api/movies/generos.get.mjs` generada.
+
+## Cambio 2026-12-28 (2): fix envío email via Mailgun (notifications)
+
+### Fix: Notifications usava codi SMTP antic (jar de Nov 7) i no arrancava amb Mailgun
+- **Problem:** El contenidor `notifications` portava una imatge construite el 7 de nov que usava JavaMail SMTP (`SMTPTransport.openServer`). Tot i que el codi font ja tenia `MailgunSender` (HTTP API), la imatge desplegada era l'antic. Al intentar enviar email: `ConnectException: Connection refused` (no hi havia SMTP) i error `"Fallo de envío SMTP"`.
+- **Causes de fall de compilació Maven (3 errors corregits):**
+  1. `GlobalExceptionHandler.java` usava DTOs (`ApiErrorDetailDto`, `ApiErrorResponseDto`, `ConflictErrorResponseDto`, `InternalErrorResponseDto`, `NotFoundErrorResponseDto`) sense importar-los (paquet diferent: `controller` vs `dto`). Afegits els 5 imports.
+  2. `KafkaConsumerListener.parse()` crida `objectMapper.readValue()` que llança `JsonProcessingException` ja controlat però no declarat. Afegit `throws JsonProcessingException` i import.
+  3. `MailgunProperties` (`@ConfigurationProperties`) i `KafkaProperties` (record amb `@ConfigurationProperties`) no es registravan com a beans Spring. Afegit `@EnableConfigurationProperties({MailgunProperties.class, KafkaProperties.class})` a `NotificationsApplication.java` i eliminat `@Component` de `MailgunProperties` (duplicat).
+  4. `application.yml` posava Mailgun sota `spring.mailgun.*` però `@ConfigurationProperties(prefix = "notifications.mailgun")` busca a `notifications.mailgun.*`. Moust el bloc `mailgun` sota `notifications:` en `application.yml`.
+- **Result:** Notifications arranca correctament, `MailgunSender` fa crida HTTP a `api.mailgun.net/v3/{domain}/messages`, fallos es manejen best-effort (status FAILED, missatge sanititzat, sense excepcions).
+- **Fitxers modificats:** `services/notifications/src/main/java/.../controller/GlobalExceptionHandler.java`, `services/notifications/src/main/java/.../kafka/KafkaConsumerListener.java`, `services/notifications/src/main/java/.../kafka/KafkaProperties.java`, `services/notifications/src/main/java/.../NotificationsApplication.java`, `services/notifications/src/main/java/.../config/MailgunProperties.java`, `services/notifications/src/main/resources/application.yml`, `services/notifications/src/test/java/.../service/OutboundNotificationServiceTest.java`, `services/notifications/src/test/java/.../NotificationsApiIntegrationTest.java`
+- **Verificació:** `mvn package` OK. `POST /api/v1/notifications/outbound/send` retorna `{"status":"FAILED","errorMessage":"Fallo de envío de email"}` — Mailgun torna 401 (credencials invàlides en `.env`: `MAILGUN_API_KEY`/`MAILGUN_DOMAIN`). El codi funciona; cal credencials Mailgun vàlides per que els emails arribin.
+- **IMPORTANT:** reiniciar contenidor (`docker compose up -d --build notifications`) per desplegar el codi nou.
+
+## Cambio 2026-12-27 (2): fixes frontend — estilado de botons i genres (previ)
+
+### Fix 1: Estilado de botons no apareixia a index.vue
+- **Problem:** Els styles `button`, `button--primary`, `button--ghost` estaven definits al `nova-pelicula.vue` amb l'atribut `scoped`, per això només s'aplicava a ese component i no al botó del `index.vue`.
+- **Fix:** Moure les regles CSS al fitxer global `services/frontend/assets/css/main.css` i eliminar les styles duplicades del component.
+- **Fitxers modificats:** `services/frontend/assets/css/main.css`, `services/frontend/pages/nova-pelicula.vue`
+
+### Fix 2: Genres no mostren al `/nova-pelicula` sense refrescar (clau dinàmica)
+- **Problem:** `useFetch<Genero[]>('/api/movies/generos')` utilitzava una key estàtica (la URL `/api/movies/generos`), per què en navegar clientïeu al `/nova-pelicula` no es refetgeu les dades (usava cache del primer carregament). només es carregaven amb el refresh de página (SSR). També el movies-service no estaba funcionant correctament.
+- **Fix:** 1) Canviar a `useAsyncData` amb una key dinàmica basada en la ruta actual: `genres-${router.currentRoute.value.path || '/'}}. 2) Assegurar que tots els serveis estiguin en marxa (docker compose up). 3) Afegir un `watch` per triggerar el refetch quan canqui la ruta després de la SSR.
+- **Result:** Ja apareixen les 16 genres al SSR de `/nova-pelicula`, sense necessitat de refrescar la pàgina.
+- **Fitxer modificat:** `services/frontend/pages/nova-pelicula.vue`
+
+### Stack actual (11 serveis saludables)
+- Eureka: GATEWAY, MOVIES, KAFKA registrats
+- Kafka UI: http://127.0.0.1:8085
+- MariaDB: 127.0.0.1:3306
+- Frontend: http://127.0.0.1:3001
+- Genres en /nova-pelicula: 16 gèneres carreguen sense refresh (endpoint `/api/movies/generos` via servidor, sense CORS)
+- Notifications: Mailgun HTTP API desplegat; emails FAILED amb 401 (credencials .env invàlides)
+- Botons: estil global funciona correctament tanto a index com a nova-pelicula

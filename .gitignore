@@ -1,0 +1,53 @@
+# ==============================================================================
+# Videoteca — .gitignore (raíz del proyecto)
+# ==============================================================================
+
+# --- Entorno local (no versionar valores reales) ---
+.env
+.env.local
+.env.*.local
+
+# --- Dependencias y build (Java / Maven) ---
+**/target/
+**/pom.xml.tag
+**/pom.xml.releaseBackup
+**/pom.xml.versionsBackup
+**/pom.xml.next
+**/release.properties
+**/dependency-reduced-pom.xml
+**/buildNumber.properties
+**/.mvn/timing.properties
+!**/.mvn/wrapper/maven-wrapper.jar
+
+# --- Dependencias y build (Node / Nuxt) ---
+**/node_modules/
+**/.nuxt/
+**/.output/
+**/dist/
+**/.data/
+
+# --- IDE ---
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+.factorypath
+
+# --- Sistema operativo ---
+.DS_Store
+*.swp
+*~
+
+# --- Logs ---
+*.log
+
+# --- Java ---
+*.class
+
+.videoteca-simple.sql
+
+.services/

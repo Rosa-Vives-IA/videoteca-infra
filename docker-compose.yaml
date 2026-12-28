@@ -1,0 +1,294 @@
+# ==============================================================================
+# Videoteca — stack local (base de datos + mensajería Kafka)
+#
+# IMPORTANT: les contraselles tenen valors per defecte en aquest fitxer
+# ÚNICAMENT per poder iniciar el stack sense configuració previa
+# (desenvolupament local). En qualsevol entorn real han d'externalitzar-se, per
+# exemple a través d'un fitxer `.env` a costat d'aquest compose, variables d'entorn
+# o un secret manager:
+#   MARIADB_ROOT_PASSWORD
+#   MARIADB_USER / MARIADB_PASSWORD
+# ==============================================================================
+
+services:
+  # Base de dades MariaDB del projecte videoteca
+  mariadb:
+    image: mariadb:11.8
+    container_name: videoteca_mariadb
+    restart: unless-stopped
+    environment:
+      # Valores per defecte només per a desenvolupament; externalitzar en producció.
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:-videoteca_root_dev}
+      MARIADB_DATABASE: videoteca
+      MARIADB_USER: ${MARIADB_USER:-videoteca}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:-videoteca_dev}
+    ports:
+      # Només local (127.0.0.1): no expone la BD a la LAN. Per accés remot, treure el prefici 127.0.0.1.
+      - "127.0.0.1:3306:3306"
+    volumes:
+      # Named volume gestionat per Docker (declarat en la secció global `volumes:`).
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # phpMyAdmin: gestor web de la base de dades
+  phpmyadmin:
+    # Tag estable fiat (evita "latest"); 5.2 és l'ultima línia estable a Docker Hub (2026-10).
+    image: phpmyadmin/phpmyadmin:5.2
+    container_name: videoteca_phpmyadmin
+    restart: unless-stopped
+    ports:
+      # Només local (127.0.0.1): no exposar phpMyAdmin a la LAN. Per accés remot, treure el prefici 127.0.0.1.
+      - "127.0.0.1:8080:80"
+    environment:
+      PMA_HOST: mariadb
+      # Credencials de l'usuari d'aplicació (coincidien amb MARIADB_USER/MARIADB_PASSWORD).
+      PMA_USER: ${MARIADB_USER:-videoteca}
+      PMA_PASSWORD: ${MARIADB_PASSWORD:-videoteca_dev}
+    depends_on:
+      mariadb:
+        condition: service_healthy
+
+  # Kafka broker (KRaft, node únic) per al microservici "kafka-service"
+  kafka:
+    image: apache/kafka:4.4.0
+    container_name: videoteca_kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: EXTERNAL://0.0.0.0:9092,INTERNAL://0.0.0.0:19092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: EXTERNAL://localhost:9092,INTERNAL://kafka:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: EXTERNAL:PLAINTEXT,INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    ports:
+      # Només local (127.0.0.1): el listener EXTERNAL està pensat per a l'host. Per accés remot, treure el prefici 127.0.0.1.
+      - "127.0.0.1:9092:9092"
+    volumes:
+      # Named volume persistent per a les dades de Kafka
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # Kafka UI (provectuslabs/kafka-ui): web UI per a gestionar el broker Kafka
+  # (topics, missatges, grups de consum). S'connecta pel listener INTERNAL del
+  # broker (xarxa interna de Compose), com la resta de serveis.
+  kafka-ui:
+    # Tag estable etiquetat (l'últim release a GitHub/Docker Hub; s'evita "latest").
+    image: provectuslabs/kafka-ui:v0.7.2
+    container_name: videoteca_kafka_ui
+    restart: unless-stopped
+    environment:
+      # Nom del clúster tal com el mostra la UI.
+      KAFKA_CLUSTERS_0_NAME: videoteca
+      # Adreça del broker dins la xarxa interna de Compose (listener INTERNAL).
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:19092
+    ports:
+      # Només local (127.0.0.1): el port intern del contenidor és 8080
+      # (exposat com 8085 a l'host; 8080 ja el fa servir phpMyAdmin).
+      # No exposar la UI a la LAN. Per accés remot, treure el prefix 127.0.0.1.
+      - "127.0.0.1:8085:8080"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      # La imatge (Alpine) no inclou bash/curl (els microservicis Java usen
+      # /dev/tcp amb bash, pero aquí hi ha wget d'Alpine): comprovació HTTP
+      # amb wget sobre l'endpoint d'actuator (respon {"status":"UP"}).
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # Registro de serveis (Spring Cloud Netflix Eureka Server)
+  eureka:
+    build:
+      context: ./services/eureka
+    container_name: videoteca_eureka
+    restart: unless-stopped
+    ports:
+      # Només local (127.0.0.1): no exposer el registre a la LAN. Per accés remot, treure el prefici 127.0.0.1.
+      - "127.0.0.1:8761:8761"
+    healthcheck:
+      # La imatge eclipse-temurin:25-jre no inclou curl/wget: comprovació TCP amb bash (/dev/tcp).
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8761'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  # API gateway reactiu (Spring Cloud Gateway / WebFlux); es registra en Eureka
+  gateway:
+    build:
+      context: ./services/gateway
+    container_name: videoteca_gateway
+    restart: unless-stopped
+    ports:
+      # Només local (127.0.0.1): el port intern del contenidor és 8080 (exposat com 8090 a l'host).
+      - "127.0.0.1:8090:8080"
+    depends_on:
+      eureka:
+        condition: service_healthy
+    healthcheck:
+      # La imatge eclipse-temurin:25-jre no inclou curl/wget: comprobació TCP amb bash (/dev/tcp).
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  # Microservici de mensajería (Spring Boot 4 + Apache Kafka); es registra en Eureka
+  kafka-service:
+    build:
+      context: ./services/kafka
+    container_name: videoteca_kafka_service
+    restart: unless-stopped
+    environment:
+      # Utilitza el listener INTERNAL del broker ( xarxa interna de Compose).
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+    ports:
+      # Només local (127.0.0.1): el port intern del contenidor és 8081 (exposat com 8082 a l'host);
+      # 8081 està ocupat per altre stack local. No exposar la API a la LAN. Per accés remot, treure el prefici 127.0.0.1.
+      - "127.0.0.1:8082:8081"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+    healthcheck:
+      # La imatge eclipse-temurin:25-jre no inclou curl/wget: comprobació TCP amb bash (/dev/tcp).
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8081'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  # Microservicio de notificaciones: consume eventos de Kafka (videoteca-events)
+  # y los persiste como notificaciones entrantes. Cuando el evento es
+  # MOVIE_ADDED, además envía un email por SMTP. Se registra en Eureka.
+  notifications:
+    build:
+      context: ./services/notifications
+    container_name: videoteca_notifications
+    restart: unless-stopped
+    environment:
+      # Utiliza el listener INTERNAL del broker (red interna de Compose).
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      # URL del servidor Eureka para el registro del cliente.
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka/
+      # --- Mailgun (envío de email, reemplaza a Mailpit/SMTP) ---
+      MAILGUN_API_KEY: ${MAILGUN_API_KEY}
+      MAILGUN_DOMAIN: ${MAILGUN_DOMAIN}
+      MAILGUN_FROM: ${MAILGUN_FROM}
+      # Destinatario de los emails de notificación (alta de película).
+      NOTIFICATIONS_MAIL_RECIPIENT: ${NOTIFICATIONS_MAIL_RECIPIENT:-yedan12938@obcma.com}
+    ports:
+      # Puerto interno del contenedor: 8081. Mapeado a 8084 en el host para
+      # no colisionar con kafka-service (8082->8081).
+      - "127.0.0.1:8084:8081"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+    healthcheck:
+      # La imagen eclipse-temurin:25-jre no incluye curl/wget: comprobación TCP.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8081'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  # Microservicio de películas: lectura del catálogo y alta de películas
+  # nuevas (tabla `pelicula` de MariaDB). Al crear una película, le «lanza» el
+  # evento MOVIE_ADDED al publicador kafka-service (PUB) para que el evento
+  # viaje por Kafka hasta notifications (SUB), que envía un email.
+  # Se registra en Eureka para que el gateway enrute lb://movies-service
+  # (ruta Path=/api/movies/**, ver microservices/gateway-service).
+  movies-service:
+    build:
+      context: ./services/movies
+    container_name: videoteca_movies_service
+    restart: unless-stopped
+    environment:
+      # User/password de la BD: hereten les mateixes variables que el servei
+      # `mariadb` (MARIADB_USER / MARIADB_PASSWORD; ver més amunt).
+      # La URL de la BD ja apunta al servei `mariadb` per defecte
+      # (jdbc:mariadb://mariadb:3306/videoteca, ver application.properties).
+      DB_HOST: mariadb
+      DB_PORT: 3306
+      DB_NAME: videoteca
+      DB_USER: ${MARIADB_USER:-videoteca}
+      DB_PASSWORD: ${MARIADB_PASSWORD:-videoteca_dev}
+      # URL del servidor Eureka para el registro del cliente.
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka/
+      SPRING_DATASOURCE_USERNAME: ${MARIADB_USER:-videoteca}
+      SPRING_DATASOURCE_PASSWORD: ${MARIADB_PASSWORD:-videoteca_dev}
+      # URL del publicador (kafka-service): movies-service hace POST
+      # /api/messages para publicar eventos en el topic videoteca-events.
+      # Nom de servei de la xarxa interna de Compose (port intern 8081).
+      KAFKA_SERVICE_URL: http://kafka-service:8081
+      # Credenciales de Mailgun (movies-service no envía email directamente,
+      # solo publica el evento; notifications lo consume y envía por Mailgun).
+      MAILGUN_API_KEY: ${MAILGUN_API_KEY}
+      MAILGUN_DOMAIN: ${MAILGUN_DOMAIN}
+      MAILGUN_FROM: ${MAILGUN_FROM}
+      NOTIFICATIONS_MAIL_RECIPIENT: ${NOTIFICATIONS_MAIL_RECIPIENT:-yedan12938@obcma.com}
+    ports:
+      # Només local (127.0.0.1): el port intern del contenidor és 8083.
+      # L'accés normal va pel gateway (127.0.0.1:8090/api/movies); aquest port
+      # és per a depuració directa. No exposer la API a la LAN. Per accés remot, treure el prefici 127.0.0.1.
+      - "127.0.0.1:8083:8083"
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      # La imatge eclipse-temurin:25-jre no inclou curl/wget: comprobació TCP amb bash (/dev/tcp).
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8083'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  # Microservici frontal (Nuxt 3): listado de pel·lícules
+  # El seu endpoint /api/movies truc al gateway en {NUXT_GATEWAY_URL}/api/movies
+  frontend:
+    build:
+      context: ./services/frontend
+    container_name: videoteca_frontend
+    restart: unless-stopped
+    ports:
+      # Només local (127.0.0.1): no exposar el frontal a la LAN. Per accés remot, treure el prefici 127.0.0.1.
+      - "127.0.0.1:3001:3001"
+    environment:
+      # URL base del gateway vista des de la xarxa interna de Docker
+      # (nom del servei `gateway` + port intern 8080 del contenidor).
+      NUXT_GATEWAY_URL: ${NUXT_GATEWAY_URL:-http://gateway:8080}
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+volumes:
+  # Named volume persistent per a les dades de MariaDB
+  mariadb_data:
+  # Named volume persistent per a les dades de Kafka
+  kafka_data:

@@ -1,0 +1,28 @@
+{
+    "$schema": "https://opencode.ai/config.json",
+    "instructions": [
+        "AGENTS.md",
+        ".memory/architecture.md", 
+        ".memory/current-state.md",
+        ".memory/databases.md",
+        ".memory/decisions.md",
+        ".memory/learnings.md"
+    ],
+    "mcp": {
+        "servers": {
+            "shared-memory": {
+                "type": "local",
+                "command": [
+                    "node",
+                    ".opencode/mpc/server.mjs"
+                ],
+                "cwd": ".",
+                "protocol": "legacy",
+                "codemode": false,
+                "environment": {
+                    "MEMORY_ROOT": ".memory"
+                }
+            }
+        }
+    }
+}

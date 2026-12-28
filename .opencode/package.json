@@ -1,0 +1,9 @@
+{
+  "name": "videoteca-opencode-plugins",
+  "private": true,
+  "type": "module",
+  "description": "Dependencias de los plugins OpenCode del proyecto videoteca",
+  "dependencies": {
+    "mariadb": "^3.5.6"
+  }
+}

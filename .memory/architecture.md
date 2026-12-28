@@ -1,0 +1,65 @@
+# Arquitectura — Videoteca
+
+## Visión general
+Stack de microservicios local gestionado con `docker-compose.yaml` (raíz del proyecto).
+Todo el tráfico HTTP entra por el **frontend** y las llamadas a datos se hacen
+**siempre a través del API gateway** (nunca directo al backend).
+
+```
+Navegador
+   │  http://127.0.0.1:3001  (catálogo + pantalla /nova-pelicula)
+   ▼
+frontend (Nuxt 3, :3001)
+   │  /api/movies y /api/movies/generos → $fetch {NUXT_GATEWAY_URL}/…
+   ▼
+gateway (Spring Cloud Gateway / WebFlux, contenedor :8080, host 127.0.0.1:8090)
+   │  rutas lb://<servicio> (resolución vía Eureka)
+   ├─ /api/movies/**    → lb://movies-service  (lectura + INSERT `pelicula`, `genero`)
+   └─ /api/messages/**  → lb://kafka-service   (PUB: publica en `videoteca-events`)
+   ▼
+movies-service (Spring Boot 4 MVC, :8083, host 127.0.0.1:8083 solo depuración)
+   │  POST /api/movies: INSERT + MovieEventPublisher → kafka-service /api/messages
+kafka-service  (Spring Boot 4, :8081, host 127.0.0.1:8082)  [PUB de Kafka]
+notifications  (Spring Boot 4, :8081, host 127.0.0.1:8084)  [SUB: consume + email]
+   ▼
+mariadb (127.0.0.1:3306, BD `videoteca`)
+kafka  (apache/kafka KRaft, listener INTERNAL :19092 para la red de Compose)
+eureka (Spring Cloud Netflix Eureka Server, :8761, host 127.0.0.1:8761)
+mail   (Mailpit, SMTP 127.0.0.1:1025, UI/API 127.0.0.1:8025)  SMTP de desarrollo
+phpmyadmin (127.0.0.1:8080 → 80)
+```
+
+## Servicios y ubicación del código
+| Servicio     | Código                        | Imagen                     |
+|--------------|-------------------------------|----------------------------|
+| frontend     | `services/frontend`           | Nuxt 3 (node:22-alpine)    |
+| gateway      | `microservices/gateway-service` | Spring Boot 4 / Java 25  |
+| movies-service | `microservices/movies-service` | Spring Boot 4 / Java 25  |
+| kafka-service  | `microservices/kafka-service`  | Spring Boot 4 / Java 25  |
+| notifications  | `notifications`                 | Spring Boot 4 / Java 25  |
+| eureka       | `microservices/eureka-service` | Spring Boot 4 / Java 25  |
+| mariadb      | (imagen `mariadb:11.8`)       | esquemas en `resources/mariadb/` |
+| kafka        | (imagen `apache/kafka:4.4.0`) | —                          |
+| mail         | (imagen `axllent/mailpit:v1.35.1`) | SMTP de desarrollo: 127.0.0.1:1025, UI/API 127.0.0.1:8025 |
+| phpmyadmin   | (imagen `phpmyadmin/phpmyadmin:5.2`) | — |
+
+## Reglas
+- El **frontend nunca habla directo** con los microservicios de datos: siempre
+  a través del gateway. La URL del gateway es solo de servidor
+  (`NUXT_GATEWAY_URL`, por defecto `http://gateway:8080` en Docker).
+- Los backends Java son **clientes de Eureka**; el gateway enruta con
+  `lb://<nombre-de-aplicación-spring>` (el nombre de Spring debe coincidir
+  con el id de ruta).
+- Los healthchecks de los contenedores Java usan `bash /dev/tcp` (la imagen
+  `eclipse-temurin:25-jre` no trae curl/wget).
+- Todos los puertos se exponen **solo a 127.0.0.1** del host.
+
+## Regla de capas Spring Boot
+
+- Los controladores REST llaman a servicios, no directamente a repositorios.
+  Evidencia: convención de arquitectura acordada por el equipo.
+- Estado (2026-12-15): kafka-service y notifications la cumplen;
+  **movies-service también la cumple desde la alta de películas**
+  (`MoviesController` → `MoviesService` → `PeliculaRepository`/`GeneroRepository`;
+  abans el controller injectava el repositori).
+- Fuente: `source_agent=architect` (registrado 2026-12-04).
