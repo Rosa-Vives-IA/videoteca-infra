@@ -151,22 +151,42 @@ decisions vs codi (rutes del gateway, `application.yml` de cada servei).
 - **Comprovar (previst):** `GET /api/funnel/...` i `/funnel` al navegador; si
   el registre falla la web segueix.
 
-### B4. Repositori infra separat dels serveis (0,75) — ✅ tancat (amb restes)
+### B4. Repositori infra separat dels serveis (0,75) — ✅ tancat
 
 **On es troba**
 - Compose adaptat: `.gitmodules` (7 submòduls) + `context: ./services/<x>` a
   `docker-compose.yaml`; sistemàticament `docker compose up -d --build`.
 - Infra sense codi de serveis: `services/*` són tots submòduls; a `infra` només
   hi ha compose, `resources/`, arnès, memòria i docs.
+- **Fitxers per repositori (SPEC-015):** matriu **7/7 × 3** (`README.md` +
+  `.gitignore` + `Dockerfile`). Els 4 deutors afegits als PRs de
+  `videoteca-eureka` (#1), `videoteca-gateway` (#1), `videoteca-kafka` (#1) i
+  `videoteca-actors` (#2), branch `feature/b4-repo-files` (conservada al
+  GitHub). Neteja a bord: `target/` de kafka destrackat (19 fitxers de build
+  legacy `com/videoteca/kafka`) + 3 `.DS_Store` (eureka/gateway/kafka).
+- **Decisió de separació (FR-3):** **submòduls amb SHA pin** — clonat
+  reproducible (`submodule update --init --recursive`), contextos de compose
+  que segueixen sendo locals, sense registre d'imatges. Descartades:
+  *carpetes germanes* (sense pin, cerimònia de clonat manual) i *imatges
+  publicades* (infra de registre, feedback més lent). Font:
+  `.memory/architecture.md` + memory `decision` + SPEC-015.
 
 **Com es comprova**
-- `git submodule status` + `docker compose config` + stack en calent (11
-  contenedors, E2E A4 verificat amb gitlinks `ddc7ece`/`84baea6`).
-
-**Pendent (llest per a B4 final)**
-- Arxius per repositori: `eureka`/`gateway` sense `README.md`+`.gitignore`;
-  `kafka` sense `.gitignore`; `actors` sense Dockerfile (és per això que **no
-  és al compose** — ja documentat al `README.md` d'infra, com exigeix l'enunciat).
+- Matriu: `[ -f services/<x>/README.md ] && [ -f services/<x>/.gitignore ] &&
+  [ -f services/<x>/Dockerfile ]` × 7 → 7/7.
+- **Builds aïllats (AC-2):** cada repo muntat **sol** a
+  `maven:3.9-eclipse-temurin-25` → `mvn -q verify` exit 0. `actors`: **36/36
+  proves** (4 classes `cat.politecnicllevant`, H2; `target/` esborrat abans —
+  hi havia classes legacy `com.videoteca.actors` que inflaven el recompte).
+  `kafka` **1 test**, `notifications` **83/83** (6 classes). `movies`:
+  esquelet `src/test` buit (zero fitxers) → vacat, com `eureka`/`gateway`
+  (documentat; el `git submodule status` no distingeix directors buits).
+- `docker build services/actors` → exit 0 (AC-3); actors **fora del compose**
+  per decisió — ja al `README.md` d'infra, com exigeix l'enunciat.
+- `git submodule status`: 7/7 registrats, prefix net (AC-6) + gitlinks ==
+  `origin/master` (AC-5; bump al commit d'infra `6118df7`).
+- Evidència de darrers test: `.env.example` reescrit a **només noms** (5
+  variables que el compose interpola; 12 de les 17 mai se les llegia).
 
 ---
 

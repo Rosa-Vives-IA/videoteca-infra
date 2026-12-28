@@ -1,5 +1,32 @@
 # Estado actual — Videoteca (última actualización: 2026-12-28)
 
+## Cambio 2026-12-28 (5): B4 cerrado — fitxers per repo + decisió de separació (SPEC-015)
+
+### SPEC-015 (aprovada abans dels commits de la resta) + 4 PRs de servei
+- **Matriu 7/7 × 3** (`README.md` + `.gitignore` + `Dockerfile`): afegits
+  `eureka`/`gateway` (README+.gitignore), `kafka` (.gitignore) i `actors`
+  (Dockerfile house multi-etapa, `SERVER_PORT=8081`). Neteja a bord: `target/`
+  de kafka destrackat (19 fitxers legacy `com/videoteca/kafka`) + 3
+  `.DS_Store` (eureka/gateway/kafka).
+- **Aïllament (AC-2):** `actors` `mvn verify` **exit 0 — 36/36** (4 classes
+  `cat.politecnicllevant`, H2). Al primer cop: 7 classes/61 tests —
+  `target/test-classes` tenia classes **pre-migració** `com.videoteca.actors`;
+  resolt esborrant `target/` abans del build.
+- **4 PRs de servei** (branch `feature/b4-repo-files`, **conservada al
+  GitHub** per `convention/f95dc9ab`): eureka #1 `fde7a72`, gateway #1
+  `9384e08`, kafka #1 `cde02ef`, actors #2 `b9a23ec` — QA+DA PASS ×4, merge
+  commits. Catch de repàs: el README d'eureka deia «tots els microserveis Java
+  es registren» però `actors` no té client Eureka — matizat abans del merge.
+- **Infra:** SPEC-015 (Proposed→**Approved**, evidència chat) + bump gitlinks
+  (`6118df7`) + 7/7 submòduls registrats (AC-6; `git submodule init | head -2`
+  mata l'init amb **SIGPIPE** després de 2 registres — corre-lo sencer).
+- **`.env.example` reescrit a només noms**: 5 variables que el compose
+  interpola realment (`MARIADB_*` ×3, `NOTIFICATIONS_MAIL_RECIPIENT`,
+  `NUXT_GATEWAY_URL`); 12 de les 17 anteriors mai se les llegia el compose.
+  README d'infra alineat.
+- **Decisió (FR-3):** submòduls amb SHA pin; descartades carpetes germanes i
+  imatges publicades (memory `decision` + `architecture.md` + lliurement).
+
 ## Cambio 2026-12-28 (3): pipeline E2E cerrado — NPE `Map.copyOf` + Eureka de notifications + SMTP Mailpit
 
 ### Fix 1: NPE `Map.copyOf` en notifications (payload con nulls)

@@ -193,3 +193,23 @@
   (`git push origin <sha>:refs/heads/<branch>`). Restauració feta 2026-12-28:
   infra `docs/bloc-a-closure` @ `ecb33e5`, `bugfix/pipeline-e2e-mail` @
   `e58bb3c`; notifications (`b9490ac`) i movies (`a37bc3e`) mai les van perdre.
+- **Build artifacts stale DINS dels repos (2026-12-28, SPEC-015 B4) — tres
+  espècies:** (a) kafka tenia `target/` **trackat** (19 fitxers, paquet legacy
+  `com/videoteca/kafka`) i tres `.DS_Store` trackats (eureka/gateway/kafka):
+  un `.gitignore` NO actua mentre els fitxers siguin trackats → cal
+  `git rm -r --cached target` + `git rm .DS_Store`. (b) El `target/test-classes`
+  d'actors tenia classes **pre-migració** `com.videoteca.actors`: el `mvn
+  verify` aïllat va córrer 7 classes/61 tests (25 fantàsmes) — **esborrar
+  `target/` abans del build aïllat** (mateix wipe per a kafka/movies/
+  notifications). (c) `git submodule init | head -2` **mata l'init amb
+  SIGPIPE** després de 2 registres (gateway/kafka/movies/notifications
+  es quedaven a `-`): correr-lo sencer. Evidència: matriu 7/7 × 3, actors
+  36/36 post-wipe, 7/7 registrats.
+- **`.env.example` a només noms (2026-12-28):** el compose **no** fa
+  `env_file:`; només interpola 5 variables (`${VAR:-default}`):
+  `MARIADB_ROOT_PASSWORD/USER/PASSWORD`, `NOTIFICATIONS_MAIL_RECIPIENT`,
+  `NUXT_GATEWAY_URL`. La plantilla anterior llistava 17 variables (12 mai
+  llegides pel compose: `DB_*`, `SPRING_MAIL_*`, `EUREKA_*`, `KAFKA_*`,
+  `PMA_*` estan fixades al bloc `environment:`) amb valors placeholder i un
+  bloc `SPRING_MAIL` duplicat. Reescrita a 5 noms buits (els defaults viuen
+  al compose) + README d'infra alineat.
