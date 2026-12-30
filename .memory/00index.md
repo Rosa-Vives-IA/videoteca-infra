@@ -8,25 +8,37 @@
 | doc | líneas | qué contiene | secciones (##) |
 |-----|-------:|--------------|----------------|
 | `architecture` | 84 | stack, topología, reglas de red/Eureka, capa Spring Boot | Ver visión general · topología · servicios (**B4: submòduls + decisió**) · Reglas · Regla de capas |
-| `current-state` | 218 | estado del stack tras cada tarea (con evidencia) | **Cambio 2026-12-30 (1) (SPEC-016 v1.2.2: 4a valoració P1–P5 verificada amb fonts reals)** · Cambio 2026-12-29 (B1/SPEC-016 v1.2.1) · Cambio 2026-12-28 (5) (B4 tancat) · Cambio (4) (tancament documental Bloc A) · Cambio (3) (pipeline E2E) · Cambio (1)/(2) (CORS · Mailgun) · Cambio 2026-12-27 (2) · Cambio 2026-12-18 … · **Governance SPEC-014** |
+| `current-state` | 341 | estado del stack tras cada tarea (con evidencia) | **Cambio 2026-12-30 (4) (B1: gateway PR 3 merged `8b7a371`, spec v1.2.3 al PR infra)** · (3) B1 en curs: PR 1+2+fix merged §3.5, gateway al gate · (2) SPEC-016 aprovada · (1) 4a valoració P1–P5 · Cambio 2026-12-29 (B1/SPEC-016 v1.2.1) · Cambio 2026-12-28 (5) (B4 tancat) · Cambio (4) (tancament documental Bloc A) · Cambio (3) (pipeline E2E) · Cambio (1)/(2) (CORS · Mailgun) · Cambio 2026-12-27 (2) · Cambio 2026-12-18 … · **Governance SPEC-014** |
 | `databases` | 32 | decisions de BD, accés, esquema | MariaDB · Credencials (dev) · Esquema (**init automàtic** via compose) · Uso microservicios |
 | `decisions` | 80 | decisiones técnica (bullets, sin secciones) | — |
-| `learnings` | 215 | errores corregidos, documentados e indexados | + artifacts stale target/ + SIGPIPE `submodule init` + `.env.example` només noms (2026-12-28) · convention branches PR · init mount MariaDB · Map.copyOf · application.yml indentat |
+| `learnings` | 311 | errores corregidos, documentados e indexados | **§3.5 gate per PR (logs#1) · DT-3 ES 9.4.8 vs 8.17.4 · mapping-test sense ES · trampes appender (doAppend/Level/bootstrap) · XML `--` al comment (G1) · D1 Boot 4 ERROR→fatal/addWarn** (2026-12-30) · artifacts stale target/ + SIGPIPE `submodule init` + `.env.example` només noms (2026-12-28) · convention branches PR · init mount MariaDB · Map.copyOf · application.yml indentat |
 | `security` | 53 | **nou (2026-12-28):** credencials, dades personals, límits de l'agent | Credencials dev-only · Dades personals · Què no pot fer un agent sense permís |
 | `videoteca/*` | — | recuerdos v1 del MCP `shared-memory` (1 archivo por `memory_write`) | per categoría |
 
 ## Hechos clave (TL;DR)
-- **SPEC-016 (B1) v1.2.2 (2026-12-30):** spec de **logs centralitzats**
-  — cada microservei Java (6, amb `actors` al Compose) publica al topic
-  `videoteca-logs` via `KafkaLogbackAppender` custom; nou servei `logs`
-  consumeix i desa a **Elasticsearch 8.17.4**; gateway `/api/logs`.
-  16 AC / 7 NFR / 5 DT / **9 PRs** (1=spec, 2=logs, 3–7 productors,
-  8=actors, 9=integració amb **bump de gitlinks `logs` i `actors`**).
-  4a valoració humana (P1–P5, verificada amb `javap` + font GitHub):
-  `MANUAL_IMMEDIATE`, `ExponentialBackOffWithMaxRetries(10)` (finestra
-  **181 s**, no 217), `maxFlushTime`, `getThrowableProxy`, clamp +
-  DTO `LogPageResponse`. **Pendent: aprovació humana** (PR 1
-  `feature/b1-spec`, spec only). Memory `task_state/813a164d…` v2.
+- **SPEC-016 (B1) v1.2.2 aprovada i en implementació (2026-12-30):**
+  logs centralitzats — 6 productors → topic `videoteca-logs`
+  (`KafkaLogbackAppender` custom) → servei `logs` (consumeix →
+  Elasticsearch **9.4.8** al PR 9; el pin 8.17.4 de la spec mata el
+  context amb el client 9.4.8) → gateway `/api/logs`. Pla de 9 PRs:
+  **1=spec** merged `102b010` (infra#6) · **2=logs** merged `513ff05`
+  (sense gate → **gate retroactiu** QA PASS_WITH_NOTES + DA REJECTED
+  D1–D10) · **fix** logs#2 merged `1b017aa` (QA PASS + DA
+  APPROVED_WITH_NOTES: D2 keyword, D5 tombstone, D4 id, D3
+  trackTotalHits) · **3=gateway** PR #2 **merge `8b7a371`** (gate:
+  QA FAIL G1→PASS + DA PASS_WITH_NOTES; fold-in **D1/F3/F4**
+  `0950b2e`→`817ffe9`→`6186ff0`, 14/14; re-gate addendum QA PASS +
+  DA PASS; live-boot D1) · **spec v1.2.3** al PR infra (+gitlink+
+  `.opencode/agents`) · 4–7 productors (**còpia de `8b7a371`**) ·
+  8 actors · 9 integració (ES 9.4.8 + DT-3 + README:15 + runtime +
+  R1 + F5/N4). Memory `task_state/813a164d…` **v5**.
+- **Gate §3.5 per PR (2026-12-30):** QA + DA amb verdicts al PR
+  **abans del merge** (METODOLOGIA §3.5/§3.6); el logs#1 es va
+  mergejar sense → gate retroactiu + fix PR. Check:
+  `git log --first-parent --no-merges` → només el root per repo.
+  **G1:** XML no admet `--` dins d'un comment → `SAXParseException`
+  → l'app ni arrenca; tot XML de config mereix test de parse
+  (gateway: `LogbackConfigurationTest`, pins FR-1).
 - **B4 tancat (2026-12-28, SPEC-015):** matriu 7/7 × 3 d'arxius per repo;
   4 PRs de servei (`feature/b4-repo-files`, branches conservades) + bump
   gitlinks `6118df7`; **infra#4 merge `ea61368`**; decisió: **submòduls amb
@@ -80,8 +92,8 @@
 - **Credenciales:** solo dev local; mai a `.memory` (regla 6).
 
 ## Recuerdos v1 (shared-memory, project `videoteca`)
-- `task_state/813a164d…` — «SPEC-016 (B1) v1.2.2: logs centralitzats,
-  4 valoracions, pendent d'aprovació» (**v2, 2026-12-30**).
+- `task_state/813a164d…` — «SPEC-016 (B1): gateway PR 3 merged
+  (`8b7a371`), spec v1.2.3 al PR infra» (**v5, 2026-12-30**).
 - `decision/e2018af1…` — «Estrategia de separació B4: submòduls amb SHA pin»
   (**v2, 2026-12-28**).
 - `task_state/651969dd…` — «B4 tancat: matriu 7/7, 4 PRs de servei» (**v2,

@@ -213,3 +213,99 @@
   `PMA_*` estan fixades al bloc `environment:`) amb valors placeholder i un
   bloc `SPRING_MAIL` duplicat. Reescrita a 5 noms buits (els defaults viuen
   al compose) + README d'infra alineat.
+
+- **§3.5 gate per PR — el PR logs #1 es va mergejar sense QA/DA
+  (2026-12-30):** el pla B1 exigeix dos agents independents (QA +
+  Devil's Advocate) amb verdicts al PR **abans del merge**
+  (METODOLOGIA §3.5/§3.6); el PR #1 de `videoteca-logs` (merge
+  `513ff05`) es va mergejar primer i el gate se li va haver de fer
+  **retroactiu** — i els dos agents van trobar: QA
+  PASS_WITH_NOTES (F1 Major: `level`/`service` sense
+  `@Field(Keyword)` → `term("level","INFO")` mai matcha) + DA
+  REJECTED (D1 CRITICAL: SD-ES 6.1.2 arrossega
+  `elasticsearch-java 9.4.8` (`compatible-with=9`) → l'ES 8.17.4 pin
+  al compose contesta 400 → el context mor a l'arrencada; D2 camps
+  `text` sense anotar; D3 trackTotalHits; D5 tombstone →
+  `IllegalArgumentException` → 181 s de bloqueig; …). Fix PR #2 amb
+  gate pre-merge. **Check ràpid de «commits directes a main» per
+  repo:** `git log --first-parent --no-merges origin/main` → només el
+  commit inicial (root) = tot ha entrat per PR (net als 8 repos;
+  productors `master`, infra/logs `main`; els fills dels merges
+  viuen al segundo pare).
+
+- **DT-3 s'havia d'executar, no pressuposar: client ES 9.4.8 vs
+  servidor 8.17.4 (2026-12-30):** Boot 4.1.2 / Spring Data ES 6.1.2
+  arrossega `co.elastic.clients:elasticsearch-java:9.4.8`
+  (`compatible-with=9`, imprès per
+  `ElasticsearchTransportBase.JSON_CONTENT_TYPE`); el compose pinava
+  `elasticsearch:8.17.4` → client 9.4.8 i servidor 8.x es contesten
+  400 al `HEAD /logs` de creació d'índex → **el context Spring mor a
+  l'arrencada**. Fix (PR 9): imatge
+  `docker.elastic.co/elasticsearch/elasticsearch:9.4.8` + nota DT-3 +
+  **`services/logs/README.md:15`** (N1: l'altre pin 8.17.4). Validat
+  amb runtime real (DA): context arrenca, mapping `keyword`, 10.002
+  docs exactes. Lliçó: tota matriu de compatibilitat d'una spec
+  s'executa abans del pin, i els pins viuen a **dos** llocs (compose
+  + README).
+
+- **Test de mapping d'Elasticsearch sense ES (2026-12-30):**
+  `SimpleElasticsearchMappingContext` + `MappingElasticsearchConverter`
+  + `core.index.MappingBuilder.buildPropertyMapping(Class)` — el
+  mateix builder que SD-ES usa en crear l'índex. Sense cluster: el
+  RED prova camps **absents** del mapping (`expected: <keyword> but
+  was: <>`) i el GREEN prova `keyword`. Va pinjar D2 sense haver
+  d'encprendre Elasticsearch.
+
+- **Logback appender: tres trampes del PR 3 gateway (2026-12-30):**
+  (a) `AppenderBase.doAppend` té **catch propi d'`Exception`**
+  (bytecode 1.5.38: `guard` + `exceptionCount` + `addError`) — un
+  test que invqui `doAppend()` contra un producer que llança
+  **passa igual**; cal invocar `append()` directe (mateix paquet).
+  (b) `Level` és **classe, no enum**, en logback 1.5.x: `toString()`,
+  no `name()` (compile error). (c) Dos brocles de broker mort
+  distints: bootstrap **invàlid** (`127.0.0.1:portam`) →
+  `KafkaException: Failed to construct kafka producer` al **ctor**
+  (`start()` cuina → `producer==null` → `append()` no-op — pin de
+  `startSenseBroker`); bootstrap **valid-but-dead** (`127.0.0.1:1`) →
+  el ctor crema i `send()` llança `TimeoutException` **síncrona**
+  («Topic … not found in metadata after 100 ms») — pin de
+  `productorFalla`. Més: `ThrowableProxyUtil` viu a
+  `ch.qos.logback.classic.spi` (no `pattern`) en 1.5.x.
+
+- **XML: `--` dins d'un comment mata el parse (G1, gate gateway
+  PR #2, 2026-12-30):** l'header de `logback-spring.xml` tenia un
+  abastinaire de 76 `-` com a separador de títol. XML **no admet `--`
+  enlloc d'un comment** → `SAXParseException` → `JoranException` →
+  `IllegalStateException: Could not initialize Logback logging` →
+  **l'app ni arrenca** (verificat amb el jar empaquetat, no amb
+  l'entorn). Els `====` d'altra banda són lícits; només el de
+  `-` el mata. Fix: separadors `====` + `LogbackConfigurationTest`
+  (parse DOM + pins de valor 256/0/true/5000, FQCN, topic,
+  serviceName, root). Lliçons: (i) tot XML de config mereix un test
+  de well-formedness (el `logs` ja en tenia un; el gateway se n'heretarà
+  als PR 4–8: **revisar els XML que en copiïn l'header**);
+  (ii) Boot 4 promou a fatal l'ERROR-status de log afegit **durant
+  la init de logging** (`LogbackLoggingSystem.reportConfiguration
+  ErrorsIfNecessary`): host-dev sense DNS `kafka` + bootstrap
+  unresolvable → `ConfigException` al ctor → `addError` → crash; a
+  compose `kafka` sempre resol. Documentar: dev fora de compose →
+  `KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:9092` (listener EXTERNAL).
+
+- **Boot 4 promo a fatal els ERROR de logback afegits durant la init de
+  logging — D1 (2026-12-30, gate gateway PR #3):** kafka aturat a
+  Compose = **NXDOMAIN** de l'alias `kafka` → el `KafkaProducer` resol
+  el bootstrap al **constructor** (`NetworkUtils`) → `KafkaException`
+  → catch de `start()`. Amb `addError`,
+  `LogbackLoggingSystem.reportConfigurationErrorsIfNecessary` (s'executa
+  **un sol cop**, dins `loadConfiguration`) el promo a
+  `IllegalStateException` → crash-loop en cada restart. Fix (aprovació
+  humana, option 1): `addWarn` — el WARN no es promou; `append()` és
+  no-op (`producer == null`) fins al reinici (trade-off NFR-6
+  documentat). L'`addError` del catch de `append()` (send-time) segueix
+  sendo safe post-init: la promoció no es re-executa (live-boot A:
+  broker mort, readiness 200). **Abast PR 4–8:** copiar l'appender i
+  el test de **`6186ff0`/`8b7a371`**, no de `2d8357f`. Trampa
+  col·lateral: el RED pinjava el substring «producteur no creat» quan
+  el missatge de l'appender diu «productidor no creat» — un test que
+  pot fallar per dues coses no demostra res; ajustar el pin i
+  re-verificar el RED **abans** del push (amend al commit no publicat).
