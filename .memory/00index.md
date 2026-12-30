@@ -1,14 +1,14 @@
 # 00index — Índice de memoria (Videoteca)
 
 > Índice compacto de `.memory`: léelo al empezar; abre el doc completo solo
-> si necesitas detalle. **Última actualización: 2026-12-28** — regla 9 de
+> si necesitas detalle. **Última actualización: 2026-12-30** — regla 9 de
 > `AGENTS.md`: mantener en sync ante cualquier cambio en `.memory`.
 
 ## Documentos
 | doc | líneas | qué contiene | secciones (##) |
 |-----|-------:|--------------|----------------|
 | `architecture` | 84 | stack, topología, reglas de red/Eureka, capa Spring Boot | Ver visión general · topología · servicios (**B4: submòduls + decisió**) · Reglas · Regla de capas |
-| `current-state` | 149 | estado del stack tras cada tarea (con evidencia) | **Cambio 2026-12-28 (5) (B4 tancat: fitxers per repo + decisió SPEC-015 + infra#4 merge `ea61368` + bateria AC-2..AC-7)** · Cambio (4) (tancament documental Bloc A) · Cambio (3) (pipeline E2E: NPE Map.copyOf + Eureka + Mailpit) · Cambio (1)/(2) (CORS · Mailgun) · Cambio 2026-12-27 (2) · Cambio 2026-12-18 … · **Governance SPEC-014** |
+| `current-state` | 218 | estado del stack tras cada tarea (con evidencia) | **Cambio 2026-12-30 (1) (SPEC-016 v1.2.2: 4a valoració P1–P5 verificada amb fonts reals)** · Cambio 2026-12-29 (B1/SPEC-016 v1.2.1) · Cambio 2026-12-28 (5) (B4 tancat) · Cambio (4) (tancament documental Bloc A) · Cambio (3) (pipeline E2E) · Cambio (1)/(2) (CORS · Mailgun) · Cambio 2026-12-27 (2) · Cambio 2026-12-18 … · **Governance SPEC-014** |
 | `databases` | 32 | decisions de BD, accés, esquema | MariaDB · Credencials (dev) · Esquema (**init automàtic** via compose) · Uso microservicios |
 | `decisions` | 80 | decisiones técnica (bullets, sin secciones) | — |
 | `learnings` | 215 | errores corregidos, documentados e indexados | + artifacts stale target/ + SIGPIPE `submodule init` + `.env.example` només noms (2026-12-28) · convention branches PR · init mount MariaDB · Map.copyOf · application.yml indentat |
@@ -16,6 +16,17 @@
 | `videoteca/*` | — | recuerdos v1 del MCP `shared-memory` (1 archivo por `memory_write`) | per categoría |
 
 ## Hechos clave (TL;DR)
+- **SPEC-016 (B1) v1.2.2 (2026-12-30):** spec de **logs centralitzats**
+  — cada microservei Java (6, amb `actors` al Compose) publica al topic
+  `videoteca-logs` via `KafkaLogbackAppender` custom; nou servei `logs`
+  consumeix i desa a **Elasticsearch 8.17.4**; gateway `/api/logs`.
+  16 AC / 7 NFR / 5 DT / **9 PRs** (1=spec, 2=logs, 3–7 productors,
+  8=actors, 9=integració amb **bump de gitlinks `logs` i `actors`**).
+  4a valoració humana (P1–P5, verificada amb `javap` + font GitHub):
+  `MANUAL_IMMEDIATE`, `ExponentialBackOffWithMaxRetries(10)` (finestra
+  **181 s**, no 217), `maxFlushTime`, `getThrowableProxy`, clamp +
+  DTO `LogPageResponse`. **Pendent: aprovació humana** (PR 1
+  `feature/b1-spec`, spec only). Memory `task_state/813a164d…` v2.
 - **B4 tancat (2026-12-28, SPEC-015):** matriu 7/7 × 3 d'arxius per repo;
   4 PRs de servei (`feature/b4-repo-files`, branches conservades) + bump
   gitlinks `6118df7`; **infra#4 merge `ea61368`**; decisió: **submòduls amb
@@ -69,6 +80,8 @@
 - **Credenciales:** solo dev local; mai a `.memory` (regla 6).
 
 ## Recuerdos v1 (shared-memory, project `videoteca`)
+- `task_state/813a164d…` — «SPEC-016 (B1) v1.2.2: logs centralitzats,
+  4 valoracions, pendent d'aprovació» (**v2, 2026-12-30**).
 - `decision/e2018af1…` — «Estrategia de separació B4: submòduls amb SHA pin»
   (**v2, 2026-12-28**).
 - `task_state/651969dd…` — «B4 tancat: matriu 7/7, 4 PRs de servei» (**v2,
