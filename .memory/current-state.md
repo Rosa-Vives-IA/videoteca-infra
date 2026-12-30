@@ -1,4 +1,84 @@
-# Estado actual — Videoteca (última actualización: 2026-12-28)
+# Estado actual — Videoteca (última actualización: 2026-12-30)
+
+## Cambio 2026-12-30 (2): SPEC-016 aprovada — PR 1 `feature/b1-spec`
+
+- **Aprovació humana** (Juan, chat OpenCode, 2026-12-30): *«okay i approve
+  the specs, you can start»* sobre la **v1.2.2**. A la spec: `Estat`
+  Draft → **Approved** + checklist `## Aprovació` amb data i evidència.
+- **PR 1** (`feature/b1-spec` → main, infra): spec + memòria (current-state,
+  00index, `task_state/813a164d…` v2). Només spec: A3 exigeix
+  especificació **aprovada abans de desenvolupar**.
+- **Segment** (9 PRs): 1=spec ✓ · 2=`videoteca-logs` (nou repo, TDD) ·
+  3–7 productors · 8=`actors` · 9=integració compose + bumps de gitlink.
+
+## Cambio 2026-12-30 (1): SPEC-016 v1.2.2 — 4a valoració humana (P1–P5) verificada amb fonts reals
+
+### Correccions tècniques del stakeholder (les 5 aplicades)
+
+- **P1 (blocker) — `ack-mode` `RECORD` → `MANUAL_IMMEDIATE`:** `RECORD`
+  també accepta el paràmetre `Acknowledgment`, però el container confirma
+  **sol** en acabar el listener correctament; `MANUAL_IMMEDIATE` emet el
+  commit de seguida al `ack.acknowledge()` → encaixa amb el contracte
+  «ack només després del `save()` amb èxit». Font: enum
+  `ContainerProperties$AckMode` (jar 4.1.2). Llocs: FR-3.5, política
+  d'offsets, GREEN-9.
+- **P2 (blocker) — `ExponentialBackOffWithMaxRetries(10)`:** el
+  constructor `ExponentialBackOff(1000, ×2, 30000, maxAttempts=10)` de
+  la spec era **inexistent** (`listener/ExponentialBackOff` no hi és al
+  jar 4.1.2; el DA#3 el va verificar malament). Classe real al
+  `org.springframework.kafka.support` (`@since 2.7.3`); `maxRetries`
+  compta **reintents** i `maxElapsedTime el calcula la classe` (a mà →
+  `IllegalStateException`). Finestra **recalculada: 181 s** (1+2+4+8+16+30×5;
+  el 217 anterior era transposició de dígits 217↔181), < `max.poll.interval.ms`
+  (300 s) amb 119 s de marge. Llocs: política d'offsets, FR-6, AC-11, GREEN-5.
+- **P3 — `maxFlushTime` en lloc de `shutdownTimeout`:** propietat **real**
+  d'`AsyncAppenderBase` (default 5000 ms; s'explicita per intenció). 4
+  llocs: text FR-1, XML, punt 5 del contracte de tancament, NFR-1.
+- **P4 — `getThrowableProxy()`:** `ILoggingEvent` no exposa el `Throwable`
+  viu; el camp `exception` del JSON s'extreu amb
+  `ThrowableProxyUtil.asString(event.getThrowableProxy())`.
+- **P5 — paginació:** `safePage = Math.max(page, 0)` i
+  `safeSize = Math.max(1, Math.min(size, 500))`; DTO de resposta
+  **`LogPageResponse{content, page, size, totalElements}`** (no es
+  serialitza el `Page`); AC-14 ampliada amb casos clamp (`size=0/-5`,
+  `page=-1` → 200, mai 500).
+- **Evidència:** `javap` a la imatge `maven:3.9-eclipse-temurin-25`
+  sobre `~/.m2` (spring-kafka 4.1.2, logback 1.5.38) + font de
+  `ExponentialBackOffWithMaxRetries` al GitHub de spring-kafka (javadoc
+  del ctor: «max retries; 0 or less for no retries»).
+- **Estat:** spec **1122 línies, v1.2.2, Draft**. Pendent: aprovació
+  humana → PR 1. Memory `task_state/813a164d…` a la v2.
+
+## Cambio 2026-12-29 (1): SPEC-016 (B1) — spec de logs centralitzada v1.2.1, repassada QA+DA ×3
+
+### B1 (1,5 pts): logs de tots els microserveis → topic `videoteca-logs` → Elasticsearch
+- **SPEC-016 v1.2.1** (`docs/specs/SPEC-016-b1-logs-kafka-elasticsearch.md`,
+  1080 línies, **Draft**, sense commit): cada microservei Java publica
+  logs al topic `videoteca-logs` via un `KafkaLogbackAppender` custom
+  (còpia per repo, mateix contracte JSON de 5 camps); nou servei `logs`
+  (Elasticsearch 8.17.4, port 8085 intern, Eureka `LOGS`) consumeix i
+  desa; gateway `GET /api/logs?service=X&level=Y`.
+- **Recorregut**: v1.0.0 → QA#1+DA#1 (13+22) → 1.1.0 → QA#2+DA#2
+  (PASS+APPROVED) → 1.1.1 → **valoració humana** (8,5/10; 8 correccions)
+  → 1.2.0 (~35 edits) → **QA#3 PASS_WITH_NOTES** (0 blocking, 3M+7L) +
+  **DA#3 APPROVED_WITH_NOTES** (9 reptes, 8 trucs superats) → **1.2.1**
+  (totes les fixes aplicades: paquet de l'appender, `maxAttempts=10`
+  explícit + finestra 217 s vs `max.poll.interval.ms`,
+  `auto.offset.reset=earliest`, excepció envoltada al consumer, AC-11
+  acotada ≤ 2 min, AC-12 amb `--no-deps`, AC-15 verifica
+  `kafka-topics-init`, credencials DB d'actors, nota `ddl-auto` (+3
+  taules), pla de PRs reordenat — actors=8, integració=9 amb els **dos**
+  bumps de gitlink —, detalls del controller, sync de còpies per fitxer,
+  Jackson 6/6).
+- **16 AC / 7 NFR / 5 DT / 9 PRs**: contracte assíncron (AsyncAppender
+  256/neverBlock/5 s), best-effort (`acks=0`/`retries=0`/`max.block.ms=
+  100`), ack manual + `DefaultErrorHandler(maxAttempts=10)`, **`actors` al
+  Compose (Opció A — 6 productors)**, TDD RED funcional + 6 tests de
+  robustesa, paginació 0/50-500 + 4 combinacions, NFR-7 privacitat,
+  `kafka-topics-init` (`--if-not-exists`), DT-3 matriu de compatibilitat,
+  healthcheck HTTP readiness (curl al Dockerfile), AC-12..AC-16.
+- **Pendent**: aprovació humana (chat/PR) → PR 1 (`feature/b1-spec`,
+  spec only). Memory: `task_state/813a164d…`.
 
 ## Cambio 2026-12-28 (5): B4 cerrado — fitxers per repo + decisió de separació (SPEC-015)
 
