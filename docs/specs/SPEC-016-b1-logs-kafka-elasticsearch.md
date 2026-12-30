@@ -3,7 +3,7 @@
 | Camp | Valor |
 |---|---|
 | ID | SPEC-016 |
-| Versió | 1.2.2 |
+| Versió | 1.2.3 |
 | Estat | **Approved** |
 | Data | 2026-12-29 |
 | Autor | — |
@@ -88,7 +88,10 @@ L'apartat d'enviament:
   d'entorn `KAFKA_BOOTSTRAP_SERVERS`.
 - L'appender és **fail-safe**: si el producer falla (Kafka caiguut, timeout),
   l'excepció s'empasta al `catch` del `append()` i el log va almenys a la
-  consola. El servei no s'atura mai.
+  consola. El servei no s'atura mai. Si el `KafkaProducer` **ni es pot
+  crear** (`start()`, v. FR-6), el catch afegeix un **WARN** — mai un
+  ERROR, que Boot 4 el promo a fatal durant la init de logging — i
+  `append()` esdevé no-op fins al reinici (NFR-6).
 - L'appender s'inicialitza **dins d'un `AsyncAppender` de Logback** (definint
   `queueSize=256`, `discardingThreshold=0`, `neverBlock=true`,
   `maxFlushTime=5000` al `logback-spring.xml`): el `send()` de Kafka no
@@ -610,20 +613,31 @@ defecte):
 #### FR-6 — Robustesa (0,20)
 
 **Si Kafka cau:**
-- L'`KafkaLogbackAppender` captura les excepcions del `send()` al `catch` de
-  `append()`. El comportament exact del `KafkaProducer.send()`:
+- L'`KafkaLogbackAppender` captura les excepcions del `send()` al `catch`
+  de `append()` i les de la creació del producer al `catch` de `start()`.
+  Els comportaments exacts:
   - **Cold start, broker inaccessible** (l'escenari de l'AC-7): no hi ha
     metadades en caché. `send()` bloqueja fins a `max.block.ms` (100 ms)
     per intents d'obrir metadades del topic i **llança `TimeoutException`**
     (*"Topic videoteca-logs not found in metadata after 100 ms"*).
     `send()` **no retorna un Future** en este cas: l'excepció és
     síncrona.
+  - **Cold start, bootstrap unresolvable** (l'escenari de l'AC-12: kafka
+    aturat a Compose = NXDOMAIN de l'alias `kafka`): el `KafkaProducer`
+    resol el bootstrap al **constructor** (`NetworkUtils`), abans de tot
+    `send()`, i **llança `KafkaException` en construir**. El catch de
+    `start()` el cuina amb **WARN** — mai ERROR: Boot 4 promo a fatal
+    (`IllegalStateException`) els status ERROR afegits durant la init de
+    logging (`LogbackLoggingSystem.reportConfigurationErrorsIfNecessary`)
+    i un restart amb Kafka aturat acabaria en crash-loop. `append()` és
+    no-op (`producer == null`) fins al reinici (trade-off documentat,
+    NFR-6).
   - **Metadades en caché, broker caiguut** (el broker es va aixecar i va
     caure, o ja hi ha metadades anteriors a la memòria): `send()` retorna
     un `Future` immediatament. Amb `acks=0`, el Future es resola sense
     esperar confirmació i el registre es pot perdre silenciosament.
-  - En tots dos casos, el `catch` del `append()` captura l'excepció
-    (si n'hi ha) i el log va almenys a la consola.
+  - En tots dos casos de `send()`, el `catch` del `append()` captura
+    l'excepció (si n'hi ha) i el log va almenys a la consola.
 - El `KafkaProducer` s'inicialitza amb `acks=0` (sense confirmació del
   broker) i `retries=0` (sense reintent).
 - Els serveis ja estaven dissenyats per continuar sense Kafka (l'única
@@ -765,10 +779,12 @@ serveis funcionals té prioritat sobre la integritat dels logs.
   `docker compose up -d --force-recreate --no-deps movies` (el `--no-deps`
   impedeix que el compose reixequi el kafka aturat a via del
   `depends_on` de `movies`) → el contenidor
-  **arrenca igual** (`Up`, no `Restarting`): el `KafkaProducer` de
-  l'appender captura la `TimeoutException` de cold-start sense matar el
-  context de Spring. *Verificació:* `docker compose ps movies` + logs
-  sense error fatal; `GET :8090/api/movies` → 200.
+  **arrenca igual** (`Up`, no `Restarting`): l'alias `kafka` queda a
+  NXDOMAIN, el `KafkaProducer` llança `KafkaException` **al constructor**
+  (resol el bootstrap en construir) i el catch de `start()` el cuina
+  amb **WARN** (mai ERROR — Boot 4 els promo a fatal durant la init de
+  logging) i `append()` esdevé no-op. *Verificació:* `docker compose ps
+  movies` + logs sense error fatal; `GET :8090/api/movies` → 200.
 - **AC-13 (JSON malformat):** s'injecta un missatge invàlid al topic
   (`echo 'bad-json' | docker compose exec -T kafka
   /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server
@@ -843,6 +859,7 @@ prova de la fase).
 |------|--------|------------------|
 | `KafkaLogbackAppenderTest#productorFalla` | Cada productor | `KafkaProducer` que llança `TimeoutException` → `append()` **no propaga** l'excepció |
 | `KafkaLogbackAppenderTest#startSenseBroker` | Cada productor | `start()` amb producer no disponible → el context d'arrencada no mor (l'appender loggea i continua) |
+| `KafkaLogbackAppenderTest#startSenseBrokerEmitaAvis` | Cada productor | Bootstrap unresolvable → `KafkaException` al ctor → `start()` el cuina: status **WARN** (no ERROR — Boot 4 el promo a fatal) i `append()` no-op |
 | `KafkaLogConsumerTest#esFallaAlSave` | `services/logs/` | `save()` llança `DataAccessResourceFailureException` (envoltarina, com emet Spring Data) → el listener **no la captura**: sense ack, `DefaultErrorHandler` la reintenta i el container no mor |
 | `KafkaLogConsumerTest#jsonMalformat` | `services/logs/` | JSON invàlid → `log.warn` + ack, sense caure |
 | `LogbackConfigurationTest#antiLoop` | `services/logs/` | El `logback-spring.xml` del `logs` no referencia cap appender Kafka |
@@ -972,8 +989,10 @@ props.put("max.block.ms", "100");  // Evitar bloqueig prolongat
 | **Broker accessible, metadades en caché** | `send()` assigna un buffer al `RecordAccumulator` i retorna un `Future` immediatament. Amb `acks=0`, el Future es resola sense esperar confirmació. | Log enviat normal. |
 | **Broker caiguut, metadades ja en caché** (el broker va funcionat i després va caure) | `send()` troba les metadades a la caché, assigna buffer i retorna un `Future`. Amb `acks=0`, el Future es completa al timeout d'entrega. | Log perdut silenciosament (cap re-enviament). |
 | **Broker caiguut, sense metadades** (cold start: l'appender acaba d'arrancar i Kafka ja estava caiguut) | `send()` intenta obtenir metadades del topic. Bloqueja fins a 100 ms i **llança `TimeoutException`** (*"Topic videoteca-logs not found in metadata after 100 ms"*). No retorna un Future. | `TimeoutException` capturada al `catch` de `append()`. Log a la consola. |
+| **Cold start, DNS unresolvable** (kafka aturat: l'alias `kafka` passa a NXDOMAIN) | El **constructor** de `KafkaProducer` resol el bootstrap (`NetworkUtils`): llança `KafkaException` **abans** de tot `send()`. | Catch de `start()` → status **WARN** (no ERROR: Boot 4 els promo a fatal); `append()` no-op; el servei arrenca (AC-12). |
 
-El cas 3 és el que verifica l'AC-7 i l'AC-12. Per això el `catch` de
+El cas 3 és el que verifica l'AC-7; el cas 4 (bootstrap unresolvable al
+constructor), l'AC-12. Per això el `catch` de
 l'appender és imprescindible: sense ell, la `TimeoutException` es
 propagaria al `Logger.log()` i al thread que emet el log. Amb
 l'`AsyncAppender` (FR-1), qui paga els 100 ms és el **worker** de
@@ -1084,6 +1103,21 @@ al GitHub. Totes les PRs enllacen **SPEC-016** i porten evidència de proves
   OpenCode (Juan): *«okay i approve the specs, you can start»* sobre la
   v1.2.2 (1122 línies), després de QA+DA ×3 i la 4a valoració humana
   (P1–P5). Aquest PR (`feature/b1-spec`) la porta a **Approved**.
+- [x] Aprovació humana **D1 (v1.2.3)** — **2026-12-30**, evidència:
+  chat OpenCode (Juan) sobre el verdict del DA al PR #3 del gateway:
+  *«Approve option 1: change addError to addWarn in start()'s catch and
+  revise AC-12 accordingly»*.
+- v1.2.3 (2026-12-30): **D1** del gate §3.5 del PR #3 (gateway): AC-12
+  tenia una premissa falsa — kafka aturat a Compose = NXDOMAIN, per tant
+  la falla neix al **constructor** de `KafkaProducer` (no al `send()`) i
+  l'`addError` de `start()` es promo a fatal per Boot 4 → crash-loop.
+  Aprovació humana: `addWarn` (falla recuperable; FR-1 «el servei no
+  s'atura mai»); FR-6 amb la branca del constructor; AC-12/DT-5
+  reescrites; test de robustesa `startSenseBrokerEmitaAvis`. Evidència:
+  live-boot B del DA (crash amb bootstrap unresolvable), probe DNS
+  (contenedor aturat → NXDOMAIN), `javap` logback 1.5.38
+  (`ContextAwareBase.addWarn(String, Throwable)`) i live-run del fix
+  (`Started` 4,14 s amb bootstrap unresolvable).
 - v1.2.2 (2026-12-30): fixes de precision de la **quarta valoració
   humana**, verificats amb `javap` als jars reals (spring-kafka 4.1.2,
   logback 1.5.38) i font GitHub: (P1) `ack-mode: MANUAL_IMMEDIATE` —

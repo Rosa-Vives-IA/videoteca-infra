@@ -1,5 +1,117 @@
 # Estado actual — Videoteca (última actualización: 2026-12-30)
 
+## Cambio 2026-12-30 (4): B1 — gateway PR 3 merged (gate §3.5 completat), spec v1.2.3 al PR infra
+
+### PR 3/9 (gateway) mergejat `8b7a371` — fold-in D1/F3/F4 + re-gate addendum
+
+- **Fold-in al mateix branch** (`feature/b1-logback-appender`, des de
+  `2d8357f`): **D1** (aprovació humana Juan, option 1): `addError` →
+  `addWarn` al catch de `start()` — kafka aturat a Compose = NXDOMAIN
+  de l'alias `kafka` → `KafkaException` al **constructor** del
+  `KafkaProducer` (`NetworkUtils` resol el bootstrap); amb ERROR, Boot
+  4 el promo a fatal
+  (`LogbackLoggingSystem.reportConfigurationErrorsIfNecessary`) →
+  crash-loop. Amb WARN: `append()` no-op (`producer == null`) fins al
+  reinici (trade-off NFR-6). **F3**: asseorcions reals
+  (`productorFalla`: `verify(producer).send(...)`; `startSenseBroker`:
+  `isStarted()` + `assertDoesNotThrow(append)`). **F4**: starter
+  `spring-boot-starter-kafka` mantingut (consistencia dels 6
+  productors; beans inofensius) + comment de pom corregit.
+- **TDD**: RED `0950b2e` (14 tests, 1 failure: `startSenseBrokerEmitaAvis`
+  → `WARN de start() cuinat ==> expected: <true> but was: <false>`;
+  bug de pin «producteur»→«productidor» emmendat **abans** del push) →
+  GREEN `817ffe9` (14/14) → REFACTOR `6186ff0` (14/14).
+- **Live-boot D1** (stakeholder + QA + DA): jar amb
+  `KAFKA_BOOTSTRAP_SERVERS=kafka-mut:9092` → `WARN … productidor no
+  creat` + `Started GatewayServiceApplication` (4,1/6,2/4,2 s);
+  l'escenari amb ERROR crash-loopeava.
+- **Re-gate §3.5 addendum** (verdictes al PR #2): QA **PASS** (5/5:
+  heads, suite 14/14, RED reproduït, live-boot, regressió) + DA
+  **PASS** (7 reptes refultats; D1 tancat: finestra d'init tancada,
+  send-time `addError` safe post-init, pin bidireccional). Body del
+  PR actualitzada (addendum + taula de cicle complet). Merge
+  `8b7a371` amb `expectedHeadSha 6186ff0…`; head remota preservada.
+- **Spec v1.2.3** (PR infra `docs/spec-016-v123-d1`): FR-1 (clàusula
+  WARN), FR-6 (branche ctor), AC-12 (mecànica ctor), DT-5 (fila 4),
+  taula de robustesa (+`startSenseBrokerEmitaAvis`), Aprovació (D1
+  amb evidència) — +45/−11. El PR també porta: gitlink gateway
+  `8b7a371`, `.opencode/agents/` (definicions QA + DA del gate §3.5)
+  i la memòria.
+- **Per a PR 4–8**: copiar appender+test de **`8b7a371`** (no de
+  `2d8357f`): `addWarn` + `startSenseBrokerEmitaAvis` des del dia
+  zero. Pendents per al PR 9: F5 (StatusManager), N4 (gap
+  `@SpringBootTest` del pin unit), re-check D1 amb DNS de compose.
+
+## Cambio 2026-12-30 (3): B1 en curs — PR 1+2+fix merged (gate §3.5), gateway PR 3 al gate
+
+### PR 1 (infra) i PR 2 (logs) merged; gate §3.5 retroactiu al PR #1 de logs
+
+- **Aprovació humana** (v1.2.2) → **PR 1** (`feature/b1-spec` →
+  infra): spec merged `102b010` (PR infra #6), head preservada.
+- **PR 2** (`videoteca-logs`, repo nou `Rosa-Vives-IA/videoteca-logs`,
+  submodule `services/logs`): RED `95936ff` (8/8) → GREEN `1d7664c`
+  → REFACTOR `7ffac5a`; PR logs #1 merged `513ff05` — **sense gate
+  §3.5** (mergejat abans de QA/DA). Remedi: gate **retroactiu** al
+  PR #1 + gate pre-merge des del fix PR en davant.
+- **Gate retroactiu**: QA **PASS_WITH_NOTES** (F1 Major: `level`/
+  `service` sense `@Field(Keyword)` → `term("level","INFO")` mai
+  matcha; F2 setId; F3 probes; F4 deps fatals; F5 tests; F6 docs) +
+  DA **REJECTED** (D1 CRITICAL: SD-ES 6.1.2 arrossega
+  `elasticsearch-java 9.4.8` `compatible-with=9` → ES 8.17.4 pin al
+  compose contesta 400 → context mor; D2 CRITICAL text; D3
+  trackTotalHits; D4 id; D5 tombstone IAE 181 s; D6 `{}`; D7 docs;
+  D8 probes; D9 tests; D10 `page=abc`→500). Verds al PR #1.
+- Verificació de branques (el stakeholder ho va dubtar):
+  `git log --first-parent --no-merges` → només el **root commit** als
+  8 repos = tot ha entrat per PR (productors `master`, infra/logs
+  `main`).
+
+### Fix PR (logs #2) — gate §3.5 superat i merged
+
+- **Scope** (de la spec ja aprovada, zero spec nou): `@Field(Keyword)`
+  ×2 + `LogDocumentMappingTest`; guard tombstone; `setId(UUID…)`;
+  `withTrackTotalHits(true)`; probes; README/javadoc; guard tests.
+- **TDD**: RED `f946d45` (14 tests; 3 funcions: keyword absent,
+  tombstone `IllegalArgumentException`, id null; 3 guardes verds
+  des del dia 1) → GREEN `0ae49ca` (14/14) → REFACTOR `2e9bb03`.
+- **Tècnica mapping-test sense ES**: `SimpleElasticsearchMappingContext`
+  + `MappingElasticsearchConverter` + `core.index.MappingBuilder`
+  (mateix builder de creació d'índex SD-ES).
+- **Gate pre-merge**: QA **PASS** (F1–F6 tancats/documentats; R1
+  clàusures, R2/R3/R4 notes) + DA **APPROVED_WITH_NOTES** (probe
+  runtime ES 9.4.8: mapping keyword, `findLogs(movies,INFO)=1`/`info=0`,
+  10.002 → `totalElements=10002`; javap `RequestConverter`; N1
+  `README.md:15` → abast PR 9; N2 comentari setId; N3 D6/D10; N4
+  runtime a PR 9; N5 trivial). Verdicts al PR; **merge `1b017aa`**;
+  heads `feature/b1-logs-service` i `feature/b1-logs-fix` preservades.
+
+### PR 3/9 gateway — appender (en curs)
+
+- `feature/b1-logback-appender`: RED `b6b4ba9` (9/9) → GREEN
+  `6772ea8` (9/9) → REFACTOR `a2eb60d` (9/9; `logback-spring.xml`
+  FR-1 256/0/true/5000 + ruta `/api/logs` → `lb://LOGS` + typos).
+- **PR** videoteca-gateway#2; **gate §3.5**: QA **FAIL G1** (fix
+  ja a la branch) + reverificació; DA corrent.
+- Fets verificats: `doAppend` menja `Exception` (bytecode 1.5.38) →
+  tests amb `append()` directe; `Level` classe no enum; bootstrap
+  invàlid → `KafkaException` al ctor; valid-but-dead → `TimeoutException`
+  síncrona; `createProducer` protected = costura.
+- **QA (gate):** **FAIL — G1 blocking**: `logback-spring.xml:5` era
+  un separador de 76 `-` dins d'un comment → XML no admet `--` →
+  `SAXParseException` → `JoranException` → **l'app ni arrenca**
+  (jar empaquetat, live-run; amb XML reparat + bootstrap mort:
+  `Started` 4,7 s, health 200, `/api/logs` 503 → FR-5+NFR-1 al viu).
+  Notes G2 (Boot 4 fa fatal l'ERROR de `start()` si el bootstrap
+  unresolvable — dev fora de compose →
+  `KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:9092`), G3 (wiring XML/ruta al
+  REFACTOR sense test de parse), G4–G6 low.
+- **Fix G1 (TDD, mateixa branch):** RED `c068957`
+  (`LogbackConfigurationTest`: parse DOM + pins FR-1 — FQCN, topic,
+  serviceName, 256/0/true/5000, root; 4/13 amb `SAXParseException
+  :5:5`, mateixa signatura del live-run) → GREEN `2d8357f`
+  (separador `----`→`====`; **13/13**). Pushat; **reverificació QA
+  corrent** (mvn + parse + live-boot); **DA corrent** sobre `a2eb60d`.
+
 ## Cambio 2026-12-30 (2): SPEC-016 aprovada — PR 1 `feature/b1-spec`
 
 - **Aprovació humana** (Juan, chat OpenCode, 2026-12-30): *«okay i approve
