@@ -7,11 +7,11 @@
 ## Documentos
 | doc | líneas | qué contiene | secciones (##) |
 |-----|-------:|--------------|----------------|
-| `architecture` | 84 | stack, topología, reglas de red/Eureka, capa Spring Boot | Ver visión general · topología · servicios (**B4: submòduls + decisió**) · Reglas · Regla de capas |
-| `current-state` | 341 | estado del stack tras cada tarea (con evidencia) | **Cambio 2026-12-30 (4) (B1: gateway PR 3 merged `8b7a371`, spec v1.2.3 al PR infra)** · (3) B1 en curs: PR 1+2+fix merged §3.5, gateway al gate · (2) SPEC-016 aprovada · (1) 4a valoració P1–P5 · Cambio 2026-12-29 (B1/SPEC-016 v1.2.1) · Cambio 2026-12-28 (5) (B4 tancat) · Cambio (4) (tancament documental Bloc A) · Cambio (3) (pipeline E2E) · Cambio (1)/(2) (CORS · Mailgun) · Cambio 2026-12-27 (2) · Cambio 2026-12-18 … · **Governance SPEC-014** |
+| `architecture` | 112 | stack, topología, reglas de red/Eureka, capa Spring Boot | Ver visión general · topología (**B1: logs + ES + actors al diagrama**) · servicios (8 submòduls; taula amb logs/kafka-topics-init/ES/kafka-ui) · Reglas (**+B1 logs centralitzats**, healthchecks curl) · Regla de capas |
+| `current-state` | 516 | estado del stack tras cada tarea (con evidencia) | **Cambio 2026-12-30 (6) (B1 PR 9 integració compose — B1 TANCAT: docs logs #3/actors #4, AC-12..16 verificats, D1 re-check 0 WARN, deus F5/N4 tancades)** · (5) B1 PRs 4–7 · (4) gateway PR 3 `8b7a371` + spec v1.2.3 · (3) B1 PR 1+2+fix §3.5 · (2) SPEC-016 aprovada · (1) 4a valoració P1–P5 · 2026-12-29 (SPEC-016 v1.2.1) · 2026-12-28 (B4 tancat, tancament Bloc A, pipeline E2E, CORS/Mailgun) · 2026-12-27/18 … · **Governance SPEC-014** |
 | `databases` | 32 | decisions de BD, accés, esquema | MariaDB · Credencials (dev) · Esquema (**init automàtic** via compose) · Uso microservicios |
 | `decisions` | 80 | decisiones técnica (bullets, sin secciones) | — |
-| `learnings` | 311 | errores corregidos, documentados e indexados | **§3.5 gate per PR (logs#1) · DT-3 ES 9.4.8 vs 8.17.4 · mapping-test sense ES · trampes appender (doAppend/Level/bootstrap) · XML `--` al comment (G1) · D1 Boot 4 ERROR→fatal/addWarn** (2026-12-30) · artifacts stale target/ + SIGPIPE `submodule init` + `.env.example` només noms (2026-12-28) · convention branches PR · init mount MariaDB · Map.copyOf · application.yml indentat |
+| `learnings` | 399 | errores corregidos, documentados e indexados | **F5 StatusManager (status ERROR en silenci; palanca statusListener per servei, no appender) · driver ClientDriver actors (N2, fix `ca4d152`) · matriu kafka-clients TANCADA (PR 7+8) · D1 in-suite · live-boot D1 per espècie · drift sync (L167) · 5t camp `exception`** (2026-12-30) · §3.5 gate per PR (logs#1) · DT-3 ES 9.4.8 vs 8.17.4 · mapping-test sense ES · trampes appender · XML `--` al comment (G1) · D1 Boot 4 ERROR→fatal/addWarn · artifacts stale target/ + SIGPIPE + `.env.example` (2026-12-28) · convention branches PR · init mount MariaDB · Map.copyOf · application.yml indentat |
 | `security` | 53 | **nou (2026-12-28):** credencials, dades personals, límits de l'agent | Credencials dev-only · Dades personals · Què no pot fer un agent sense permís |
 | `videoteca/*` | — | recuerdos v1 del MCP `shared-memory` (1 archivo por `memory_write`) | per categoría |
 
@@ -29,9 +29,12 @@
   QA FAIL G1→PASS + DA PASS_WITH_NOTES; fold-in **D1/F3/F4**
   `0950b2e`→`817ffe9`→`6186ff0`, 14/14; re-gate addendum QA PASS +
   DA PASS; live-boot D1) · **spec v1.2.3** al PR infra (+gitlink+
-  `.opencode/agents`) · 4–7 productors (**còpia de `8b7a371`**) ·
-  8 actors · 9 integració (ES 9.4.8 + DT-3 + README:15 + runtime +
-  R1 + F5/N4). Memory `task_state/813a164d…` **v5**.
+  `.opencode/agents`) · **4=movies** merged `559b5e4` · **5=kafka**
+  merged `64265bb` (D1 in-suite) · **6=notifications** merged
+  `20ae297` (rebase de procedència, portència del N4) · **7=eureka**
+  PR #2 **al gate** (`ee930c8`, recepta neta) · 8 actors · 9
+  integració (ES 9.4.8 + DT-3 + README:15 + runtime + R1 + F5/N4).
+  Memory `task_state/813a164d…` **v6**.
 - **Gate §3.5 per PR (2026-12-30):** QA + DA amb verdicts al PR
   **abans del merge** (METODOLOGIA §3.5/§3.6); el logs#1 es va
   mergejar sense → gate retroactiu + fix PR. Check:
@@ -92,8 +95,8 @@
 - **Credenciales:** solo dev local; mai a `.memory` (regla 6).
 
 ## Recuerdos v1 (shared-memory, project `videoteca`)
-- `task_state/813a164d…` — «SPEC-016 (B1): gateway PR 3 merged
-  (`8b7a371`), spec v1.2.3 al PR infra» (**v5, 2026-12-30**).
+- `task_state/813a164d…` — «SPEC-016 (B1): PRs 4–6 merged, eureka al gate
+  (§3.5, head `ee930c8`)» (**v6, 2026-12-30**).
 - `decision/e2018af1…` — «Estrategia de separació B4: submòduls amb SHA pin»
   (**v2, 2026-12-28**).
 - `task_state/651969dd…` — «B4 tancat: matriu 7/7, 4 PRs de servei» (**v2,
