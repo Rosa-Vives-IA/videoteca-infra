@@ -55,7 +55,7 @@ cada microservei Java                   logs (SUB)                 Elasticsearch
 | `kafka` | SÍ | Sí (`spring-boot-starter-kafka`) | No |
 | `notifications` | SÍ | Sí | No |
 | `eureka` | No (és el servidor) | No | No |
-| `actors` | No (fora del compose) | No | No |
+| `actors` | No (fora del compose; al compose des del PR 9) | No | No |
 
 Els 6 microserveis Java que cal cobrir són `gateway`, `movies`, `kafka`,
 `notifications`, `eureka` i `actors` — aquest darrer **s'incorpora al
@@ -452,7 +452,7 @@ Contenidor `elasticsearch` al `docker-compose.yaml`:
 
 | Decisió | Valor | Justificació |
 |---------|-------|-------------|
-| Imatges | `docker.elastic.co/elasticsearch/elasticsearch:8.17.4` | Pin per **matriu de compatibilitat** (Boot 4.1.2 ↔ Spring Data ES ↔ ES 8.x), no per etiqueta LTS — vegeu DT-3 |
+| Imatges | `docker.elastic.co/elasticsearch/elasticsearch:9.4.8` | Pin per **matriu de compatibilitat** ajustada a 9.x (el client elasticsearch-java 9.4.8 de Boot 4.1.2 és `compatible-with=9`), no per etiqueta LTS — vegeu DT-3 |
 | Mode | `single-node` | Un sol node local, `discovery.type=single-node` |
 | Seguretat | `xpack.security.enabled=false` | Sol local, documentat |
 | JVM | `-Xms512m -Xmx512m` | Estalvi de memòria en un sol node |
@@ -463,7 +463,7 @@ Contenidor `elasticsearch` al `docker-compose.yaml`:
 
 ```yaml
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.4
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.4.8
     container_name: videoteca_elasticsearch
     restart: unless-stopped
     environment:
@@ -950,7 +950,17 @@ amb autoconfiguració Spring Boot. La consulta amb `NativeQuery` o
 
 | Decisió | Justificació |
 |---------|-------------|
-| **`8.17.4`** (pin, no `latest`) | Decisió per **matriu de compatibilitat**, no per etiqueta: abans del PR #1 s'ha de verificar que el `spring-boot-starter-data-elasticsearch` de Boot 4.1.2 suporta el client d'ES 8.17 i el servidor 8.17.4 (i quina versió de `co.elastic.clients` tira Spring Data). El pin concreta una sèrie 8.x coneguda al desembre de 2026 i evita la deriva de `latest` entre docker pulls. *Sense sobreentendre «LTS»:* si la matriu porta a un 9.x, s'ajusta el pin i s'anota aquí. |
+| **`9.4.8`** (pin, no `latest`) | Decisió per **matriu de compatibilitat**, no per etiqueta: abans del PR #1 s'ha de verificar que el `spring-boot-starter-data-elasticsearch` de Boot 4.1.2 suporta el client d'ES 8.17 i el servidor 8.17.4 (i quina versió de `co.elastic.clients` tira Spring Data). El pin concreta una sèrie 8.x coneguda al desembre de 2026 i evita la deriva de `latest` entre docker pulls. *Sense sobreentendre «LTS»:* si la matriu porta a un 9.x, s'ajusta el pin i s'anota aquí. |
+
+**Ajust a 9.x (2026-12-30, PR 9 d'integració):** la matriu ha portat a 9.x.
+El gate §3.5 retroactiu del `logs` (DA D1, CRITICAL) el va constat:
+`spring-boot-starter-data-elasticsearch` 6.1.2 (Boot 4.1.2) arrossega el
+client `co.elastic.clients:elasticsearch-java:9.4.8` (`compatible-with=9`)
+i el servidor 8.17.4 contesta **400** a la creació d'índex → el context
+Spring moria a l'arrencada. El pin passa a **`9.4.8`** (FR-4 + compose
+d'infra + README de `services/logs`, el segon pin) tal com preveia
+l'última frase d'aquesta fila. Verificat amb runtime real: context
+arrenca, mapping `keyword`, `findLogs(movies,INFO)=1`, 10.002 docs.
 
 ### DT-4 — L'anti-loop: com impedeix que `logs` es processi els seus propis logs
 

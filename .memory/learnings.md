@@ -1,5 +1,93 @@
 # Aprendizajes — Videoteca
 
+- **`driver-class-name: org.mariadb.jdbc.ClientDriver` mata el live-boot
+  d'actors (2026-12-30, gate actors N2 — fix `ca4d152`):** el
+  `application.yml` de actors portava la classe **legacy** del driver de
+  MariaDB (`ClientDriver`); a producció només hi exposa
+  `org.mariadb.jdbc.Driver` → context mort a l'arrencada del live-boot D1
+  (bug preexistent de B4, delatat pel gate). Efecte secundari
+  demostratiu: els **11 logs del run mort ja havien arribat al topic** —
+  l'appender (independent del datasource) publicava abans que el context
+  morís. Lliçó: el live-boot D1 d'un producer nou cuina amb la **config de
+  compose** (datasource resolvable `mariadb`), no amb overrides ad-hoc.
+
+- **F5 (StatusManager): l'AsyncAppender apila status ERROR en silenci
+  (2026-12-30, DA gateway PR #2; mesurat al PR 9):** amb broker caient,
+  cada `send()` que peta afig un `addError` al `StatusManager` de
+  l'AsyncAppender — **sense línia al log** (silent). Safe: la promoció a
+  fatal de Boot 4 només es dispara **un cop**, durant la init de logging
+  (`reportConfigurationErrorsIfNecessary`). Però el creixement **no
+  s'està acotat**: taxa medida als live-boots degradats = **351** status
+  (kafka, ~50 s) i **361** (notifications, ~50 s). Palanca per acotar-ho:
+  **`statusListener` al `logback-spring.xml` de cada servei** (per
+  servei), **no** l'appender — l'appender és **byte-lock als 6 repos**
+  (L167) i qualsevol canvi es propagaria a 6 cops. Observacional per
+  disseny: PR 9 mesura (AC-12) i documenta; cap test nou, cap canvi de
+  compose.
+
+- **D1 in-suite: el context test carrega l'XML i demostra la no-promoció
+  (2026-12-30, gates kafka+notifications):** kafka
+  (`KafkaServiceApplicationTests`) i notifications
+  (`NotificationsApiIntegrationTest`) tenen @SpringBootTest → al GREEN
+  carreguen `logback-spring.xml` → l'appender s'atura a la init de
+  logging → `kafka` (alias de compose) no resol al host de test →
+  `KafkaException` al ctor → catch de `start()` → **`addWarn`** (no
+  `addError`) → Boot 4 **no** el promou a fatal → context sobre-viu
+  (kafka 15/15, notifications 97/97). Evidència temporal (DA): WARN
+  422 ms després del bootstrap del context, mateix thread `main`. Tanca
+  el gap N4 (gateway) per a aquests dos; **movies i eureka romanen
+  sense context test** (D1 només unit + live-boot). I l'appender de
+  test no pot ser un mock: és el Spring Boot Test logging system real.
+
+- **Live-boot D1 per espècie: NXDOMAIN vs dead-but-resolvable (2026-12-30,
+  DA N4 — gates kafka/notifications/eureka):**
+  - **Sense @KafkaListener** (gateway, movies, eureka):
+    `KAFKA_BOOTSTRAP_SERVERS=kafka-mut:9092` (NXDOMAIN) → WARN
+    `productidor no creat` + `Started …` — la recepta clàssica. Matís
+    movies: el datasource `mariadb` hardcoded mata el context en bridge
+    aïllat (`UnknownHostException`) → **cuinar el live-boot sobre
+    `--network videoteca-infra_default`**.
+  - **Amb @KafkaListener** (kafka, notifications): el `ClassicKafkaConsumer`
+    de kafka-clients 4.x resol el bootstrap **al constructor**
+    (`ClientUtils.parseAndValidateAddresses` → `No resolvable bootstrap
+    urls`) → amb NXDOMAIN el consumer de servei mata el context
+    (`KafkaListenerEndpointRegistry.start` → `Application run failed`,
+    exit 1) **abans** del `Started`. Recepta: **broker
+    mort-però-resoluble** `127.0.0.1:1` → producer de l'appender
+    construït, `send()` → `TimeoutException` → `addError` post-init
+    (safe), listener reintegra metadata en fons, `Started …` + exit 124.
+    Demostrat dos cops (kafka + notifications).
+  - Efecte secundari dels runs degradats: **creixement d'status ERROR**
+    de l'AsyncAppender (351 kafka / 361 notifications en ~50 s) — safe
+    (send-time `addError`, la promoció no es re-executa) però cal
+    saber-ho per a run llargs.
+
+- **Matriu kafka-clients per productor — TANCADA (2026-12-30, gates
+  PR 7+8):** gateway 4.1.2 (parent 4.0.9) · kafka 4.1.2 (parent 4.0.9) ·
+  movies 4.2.2 (parent 4.1.2) · notifications 4.2.2 (parent 4.1.2) ·
+  eureka 4.1.2 (parent 4.0.9, confirmat al gate) · actors 4.2.2 (parent
+  4.1.2, via `spring-boot-starter-kafka`). El TDD de cada productor
+  cobreix **la seva** versió (les dues branques de robustesa ja pinjades:
+  ctor `KafkaException` + `TimeoutException` síncrona).
+
+- **Drift de sync per clàusula (2026-12-30, DA N2 — gates movies+):**
+  el byte-lock de la spec (L167) cobreix **appender +
+  `JsonContractTest`** només. `KafkaLogbackAppenderTest` porta 6 llocs
+  de fixture renovats (`gateway`→`<servei>`) — **dissene de clàusula**,
+  no sync trencada; i el `gateway` residual del JCT és input
+  autodefinit pel test (el byte-lock el obliga a romandre). Qui synci
+  per fitxer ha de saber que el drift dels 6 llocs és esperat.
+
+- **El 5t camp `exception` té contrapartida de runtime (2026-12-30, DA
+  R7 del gate kafka + R7 del de notifications):** el probe
+  `POST /api/messages` sense `payload` del gate de kafka va coser
+  **els dos consumidors** de `videoteca-events` (6 ms
+  d'escarafall): kafka ×1 (20:27:04.159) + notifications ×1
+  (20:27:04.165) van publicar el seu `Backoff … exhausted` amb **5
+  camps** al `videoteca-logs`. Els recomptes de wire són **mòbils** (el
+  topic és compartit i flueix mentre els productors viuen) — tractar-los
+  com a magnitud, no com a assert.
+
 - **502 en el frontend = el gateway no tiene instancia upstream.** El
   frontend convierte cualquier fallo al llamar al gateway en un 502
   "Gateway no disponible" (`server/api/movies.get.ts`). El 503 real viene del

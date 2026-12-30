@@ -12,15 +12,16 @@
 | Repositori | Contingut |
 |---|---|
 | [`videoteca-infra`](https://github.com/Rosa-Vives-IA/videoteca-infra) | Docker Compose, dades inicials, arnès (`AGENTS.md`, `.opencode/`), memòria (`.memory/`), documentació, `.env.example` |
-| `videoteca-actors` | servei actors (codi; **no al compose** — vegeu B4/README) |
+| `videoteca-actors` | servei actors (codi; al compose des de B1 — 6º productor de logs, FR-4b) |
 | `videoteca-eureka` | Eureka Server |
 | `videoteca-frontend` | Nuxt 3 |
 | `videoteca-gateway` | Spring Cloud Gateway |
 | `videoteca-kafka` | kafka-service (PUB HTTP → Kafka) |
+| `videoteca-logs` | logs (SUB Kafka `videoteca-logs` → Elasticsearch; B1/SPEC-016) |
 | `videoteca-movies` | movies-service (alta + PUB d'esdeveniments) |
 | `videoteca-notifications` | notifications (SUB Kafka + email) |
 
-Els 7 serveis són **submòduls** d'`infra` (`.gitmodules`); el compose compila
+Els 8 serveis són **submòduls** d'`infra` (`.gitmodules`); el compose compila
 `./services/*` (`docker compose up -d --build` porta els Dockerfiles de cada
 submòdul).
 

@@ -1,5 +1,180 @@
 # Estado actual — Videoteca (última actualización: 2026-12-30)
 
+## Cambio 2026-12-30 (6): B1 PR 9 — integració compose + docs — **B1 TANCAT**
+
+### Fiancament docs (gate §3.5, mergejats abans del PR 9)
+
+- **logs #3** (head `97197ff`, merge `e369fae`): pin Elasticsearch 9.4.8 al
+  README (DT-3: «s'ajusta el pin i s'anota aquí»). QA **PASS** + DA
+  **APPROVED** (diff 1/1; rastre de pins; clàusula d'auto-aprovació
+  legítima; 9.4.8 = client exacta provat amb runtime).
+- **actors #4** (head `5c40b18`, merge `cc0a9dc`): Dockerfile «ja no
+  menteix» — actors al compose (FR-4b). QA **PASS** (build exit 0) + DA
+  **APPROVED** (`EXPOSE` = metadada, no publicació). Ordre: docs abans
+  del PR 9 (F2-B) per tal que la frase sigui vera en fer merge.
+
+### Compose (PR 9)
+
+- **`elasticsearch`**: `docker.elastic.co/elasticsearch/elasticsearch:9.4.8`
+  (DT-3 pivot 9.x: el client elasticsearch-java 9.4.8 de SD-ES 6.1.2 és
+  `compatible-with=9`; el 8.17.4 contestava 400), single-node, security
+  off, 512m, `127.0.0.1:9200`, volum `elasticsearch_data`, healthcheck curl.
+- **`kafka-topics-init`**: sidecar `apache/kafka:4.4.0`, `--create
+  --if-not-exists --topic videoteca-logs --partitions 1 --replication-factor 1`,
+  `restart: "no"`; **exited (0)** (AC-15).
+- **`logs`**: build `./services/logs`, :8085 **intern** (kafka-ui ja penja
+  el 8085 de l'host → 8080), `KAFKA_BOOTSTRAP_SERVERS` + `ELASTICSEARCH_URIS`
+  + Eureka `LOGS`, depends_on kafka+eureka+ES healthy, healthcheck curl
+  readiness (el Dockerfile afege curl).
+- **`actors`** (FR-4b, Opció A): datasource `jdbc:mariadb://mariadb:3306`
+  + `MARIADB_USER/PASSWORD`, `KAFKA_BOOTSTRAP_SERVERS`, depends_on
+  mariadb+kafka healthy; **cap port ni healthcheck** (sisé productor).
+- `KAFKA_BOOTSTRAP_SERVERS: kafka:19092` a gateway/movies/eureka/actors
+  (kafka-service i notifications ja el tenien).
+- **Submòduls**: vuitè (`videoteca-logs` @ `e369fae`) + gitlink bumps ×6
+  (actors `cc0a9dc`, eureka `caed736`, kafka `64265bb`, movies `559b5e4`,
+  notifications `20ae297`, logs `e369fae`; gateway ja era `8b7a371`).
+- Spec: FR-4 L455 + DT-3 pivotats a 9.4.8 (+ paràgraf «Ajust a 9.x»),
+  taula L58 «al compose des del PR 9». README/lliurement: 15 serveis,
+  topologia amb logs, actors al compose.
+
+### Bateria d'evidència (`up -d --build`, AC-12..AC-16)
+
+- **Eureka**: 5 clients (GATEWAY, MOVIES, KAFKA, NOTIFICATIONS, **LOGS**).
+- **D1 re-check (DNS de compose)**: 0 «productidor no creat» als 7
+  contenidors amb stack saú. Trampa: el grep és «producti**dor**» (el
+  subtring en francès ja comesa un cop — segon cop).
+- **Wire/ES**: 622 missatges = 622 docs ES, 6/6 serveis (eureka 163,
+  movies 151, kafka 101, notifications 90, actors 68, gateway 49);
+  final (post `down -v`): 362 = 362, 6/6.
+- **AC-12**: stop kafka → recreate movies `--no-deps` → **Up healthy**,
+  WARN «productidor no creat» ×1, append no-op; `GET /api/movies` 500
+  breu (cache LB stale del gateway: `NoRouteToHost /172.18.0.10`) → 200.
+  **Bou D1 al viu compose**: restart del gateway amb kafka aturat → WARN
+  + `Started in 4.28 s` (cap promoció). Recovery: POST 201 (id 1059),
+  Mailpit 2→3.
+- **AC-13**: `bad-json` al topic → WARN «Log malformat al topic
+  videoteca-logs (poison), descartat: bad-json», consumer healthy,
+  `/api/logs` 200.
+- **AC-14**: size=500→500, size=1000→500, page=0/1 ids diferents,
+  size=0/-5 e page=-1 → 200, size=abc → **400** (mai 500).
+- **AC-15**: `down -v` → `up -d` → topic recreat de zero, sidecar
+  **exited (0)** ×2; caveat: l'auto-create del broker a vegades guanya la
+  carrera (topic creat 3 s abans del sidecar → sortida buida) — l'AC ja
+  ho veia.
+- **AC-16**: cens wire = 596×4 camps + 26×5 (`exception` opcional), cap
+  camp extra.
+- **F5 (StatusManager)**: mesurat — superviventia + recuperació +
+  no-promoció; el recompte exacte d'status és silent per disseny (taxa
+  dels gates: 351/361 per ~50 s); palanca = `statusListener` per servei
+  (l'appender és byte-lock ×6). A learnings.
+- **Pipeline**: POST /api/movies → 201 → MOVIE_ADDED → notifications →
+  Mailpit (1→2→3) → logs al topic → ES.
+
+### Deus tancades
+
+- **F5 (StatusManager)**: mesurat + documentat (learnings).
+- **N4 (@SpringBootTest movies/eureka)**: tancat per live-boots + D1
+  in-suite (kafka/notifications); movies/eureka romanen l'únic pair
+  sense context test — documentat.
+- **F5a (captura del `Query`)**: low, obert (anotat al PR 9).
+- **N2 driver** (`ClientDriver`): lliçó a learnings. **N1 matriu
+  kafka-clients**: tancada.
+- `architecture.md` repintat (B1); 00index en sync; task_state **v8**.
+
+## Cambio 2026-12-30 (5): B1 PRs 4–7 — quatre productors amb gate (movies/kafka/notifications merged; eureka al gate)
+
+### PR 4/9 (movies) merged `559b5e4`
+
+- RED `1881fd9` (14/14 falles: 6F+8E — stub payload buit + XML absent) →
+  GREEN `63b52ac` (14/14) → REFACTOR `07f1c83` (14/14); **6 fitxers amb
+  pom** (starter-kafka + comment F4 verbatim de gateway).
+- Compose: healthy, MOVIES a Eureka, `/api/movies` 200, wire JSON
+  `service=movies` (4 camps; el primer log era el `Cluster ID` del
+  mateix producer — recursió acotada). D1 live-boot `kafka-mut:9092` →
+  WARN + `Started in 5.067 s`.
+- Gate (mateix head `07f1c83`): QA PASS + DA PASS. DA: la **fixture-rename
+  del test d'appender és dins la clàusula L167** (byte-lock només
+  appender+JCT; el `gateway` residual del JCT és input autodefinit).
+- QA N2: el live-boot D1 de movies **necessita la xarxa de compose**
+  (datasource `mariadb` hardcoded → `UnknownHostException` mata el context
+  abans de l'observació D1 en bridge aïllat).
+
+### PR 5/9 (kafka) merged `64265bb`
+
+- **Sense canvi de pom** (starter ja present; kafka ja és producer de
+  `videoteca-events`): l'appender és el **segon productor** (KafkaTemplate
+  acks=all/retries=3 intacte; tots dos comparteixen
+  `KAFKA_BOOTSTRAP_SERVERS`; ids per comptador: appender `producer-1`,
+  template `producer-2` lazy). **15 tests** (1 context test + 14):
+  RED `29d77c7` (6F+8E; context test passa) → GREEN `67a2e65` →
+  REFACTOR `8657c63`.
+- **D1 in-suite** (nova espècie): el context test carrega l'XML → WARN
+  `productidor no creat (bootstrap=kafka:19092)` 422 ms després del
+  bootstrap del context, mateix thread → **cap promoció** → 15/15. Tanca
+  el gap N4 per a kafka.
+- Wire: 48–49 `service=kafka` (inclosos els logs del client Kafka propi —
+  assignació de particions). Compose: healthy, `Started in 3.482 s`.
+- **Dos live-boots (particularitat @KafkaListener):** `127.0.0.1:1`
+  (dead-but-resolvable) → `Started in 3.436 s`, exit 124, producer de
+  l'appender construït + `addError` post-init (351 status en ~50 s).
+  `kafka-mut:9092` (NXDOMAIN) → WARN D1 al viu **però** el
+  `ClassicKafkaConsumer` resol el bootstrap **al constructor**
+  (`No resolvable bootstrap urls`) → context mort **abans** del `Started`
+  (exit 1). Recepta pels consumers àgils: **mort-però-resoluble**.
+- Gate: QA PASS (7/7) + DA PASS (10/10). DA va fer round-trip
+  `POST /api/messages` (200) i el consumer le va rebre; el probe va
+  deixar 2× camp `exception` al wire (veu PR 6).
+
+### PR 6/9 (notifications) merged `20ae297`
+
+- **97 tests** (83 preexistents + 14): RED `c5abad1` → GREEN `ed96866` →
+  REFACTOR `df69b8d`. **5 paths, sense pom** (starter ja present).
+- **Procedència:** els missatges cuinats amb «el sisè… no, el cinquè
+  productor» (errat: quart) corregits via `rebase -i` + amend **abans del
+  push** (97/97 re-executat; DA va verificar el conte a bocates:
+  stub == `b6b4ba9`, tests == `8b7a371`; només el missatge canvià).
+- D1 in-suite (1 WARN exact, línia 176, context de 31 tests); compose:
+  healthy, `Started in 3.82 s`, wire 48–50 `service=notifications`;
+  **pipeline complet al viu**: `POST /api/movies` → events → email SMTP →
+  Mailpit 0→1 (amb l'appender al costat).
+- Live-boots: (a) `127.0.0.1:1` → `Started in 3.631 s`, exit 124 (la
+  recepta del N4, obeïda); (b) NXDOMAIN → WARN + consumer mata el
+  context — **la portència del finding de kafka, confirmada**.
+- Gate (mateix head `df69b8d`): QA PASS + DA PASS. DA: notifications
+  **no té cap producer bean propi** — l'appender és l'únic productor del
+  JVM (cas més nítit); 2× `exception` al wire (kafka ×1 + notifications
+  ×1, 6 ms d'escarafall — els dos consumidors van coser el probe del
+  DA); matriu tancada: gateway 4.1.2 · kafka 4.1.2 · movies 4.2.2 ·
+  notifications 4.2.2.
+
+### PR 7/9 (eureka) — al gate §3.5
+
+- **6 fitxers amb pom** (starter + F4 verbatim; Jackson ja venia d'`eureka-server`,
+  spec L204-209). Zero tests preexistents → 14/14. RED `81d3215` →
+  GREEN `c32bea2` → REFACTOR `ee930c8` (els missatges RED/GREEN
+  corregits «quart»→«cinquè» via rebase **abans del gate** + force-push;
+  head anterior `a78c3e2`).
+- Compose: healthy, `Started in 4.364 s`, **4 clients re-registrats**
+  des del restart del registre; wire 47 `service=eureka` (inclosos
+  `Registered instance …` — la vida de registry d'Eureka puja pel
+  topic).
+- D1 live-boot **recepta neta** (sense consumer ni datasource):
+  `kafka-mut:9092` → WARN + `Started in 4.27 s`, exit 124.
+- Gate en curs (QA + DA, head `ee930c8`).
+
+### Deures per a PR 8–9
+
+- **PR 8 (actors):** mateixa recepta; Opció A del compose; verificar
+  kafka-clients (l'únic de la matriu que queda).
+- **PR 9 (integració):** `KAFKA_BOOTSTRAP_SERVERS` al compose per
+  gateway/movies/eureka/actors; ES 9.4.8 + `kafka-topics-init` (topic
+  **abans** del primer send, QA N1 del PR 4); F5 (StatusManager) +
+  N4 (gap @SpringBootTest movies/eureka) + re-check D1 amb DNS de
+  compose; bumps de gitlink (movies/kafka/notifications/eureka +
+  actors); submodule logs.
+- **Memory:** task_state v6 + 00index + learnings (aquest canvi).
+
 ## Cambio 2026-12-30 (4): B1 — gateway PR 3 merged (gate §3.5 completat), spec v1.2.3 al PR infra
 
 ### PR 3/9 (gateway) mergejat `8b7a371` — fold-in D1/F3/F4 + re-gate addendum

@@ -19,3 +19,6 @@
 [submodule "services/notifications"]
 	path = services/notifications
 	url = https://github.com/Rosa-Vives-IA/videoteca-notifications.git
+[submodule "services/logs"]
+	path = services/logs
+	url = https://github.com/Rosa-Vives-IA/videoteca-logs.git
