@@ -126,6 +126,10 @@ services:
       context: ./services/eureka
     container_name: videoteca_eureka
     restart: unless-stopped
+    environment:
+      # Appender de logs (SPEC-016 FR-1): eureka és productor de
+      # videoteca-logs (listener INTERNAL del broker).
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
     ports:
       # Només local (127.0.0.1): no exposer el registre a la LAN. Per accés remot, treure el prefici 127.0.0.1.
       - "127.0.0.1:8761:8761"
@@ -143,6 +147,10 @@ services:
       context: ./services/gateway
     container_name: videoteca_gateway
     restart: unless-stopped
+    environment:
+      # Appender de logs (SPEC-016 FR-1): productor de videoteca-logs
+      # (listener INTERNAL del broker).
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
     ports:
       # Només local (127.0.0.1): el port intern del contenidor és 8080 (exposat com 8090 a l'host).
       - "127.0.0.1:8090:8080"
@@ -248,6 +256,9 @@ services:
       # /api/messages para publicar eventos en el topic videoteca-events.
       # Nom de servei de la xarxa interna de Compose (port intern 8081).
       KAFKA_SERVICE_URL: http://kafka-service:8081
+      # Appender de logs (SPEC-016 FR-1): productor de videoteca-logs
+      # (listener INTERNAL del broker).
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       NOTIFICATIONS_MAIL_RECIPIENT: ${NOTIFICATIONS_MAIL_RECIPIENT:-yedan12938@obcma.com}
     ports:
       # Només local (127.0.0.1): el port intern del contenidor és 8083.
@@ -300,8 +311,119 @@ services:
       MP_LOG_LEVEL: info
       MP_SERVER_NAME: localhost
 
+  # ==========================================================================
+  # B1 (SPEC-016) — logs centralitzats: Elasticsearch + consumer `logs` +
+  # creació explícita del topic + actors (sisé productor, FR-4b)
+  # ==========================================================================
+
+  # Elasticsearch: destí de les dades dels logs. El consumer `logs` hi desa
+  # els missatges del topic; la consulta va pel gateway (/api/logs/**).
+  elasticsearch:
+    # Pin DT-3 ajustat a 9.x: el client elasticsearch-java 9.4.8 que
+    # arrossega Spring Data ES 6.1.2 (Boot 4.1.2) és compatible-with=9; el
+    # servidor 8.17.4 contesta 400 a la creació d'índex i el context Spring
+    # moria a l'arrencada (gate §3.5 retroactiu del logs, DA D1). El segon
+    # pin de la decisió viu al README de services/logs.
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.4.8
+    container_name: videoteca_elasticsearch
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      # Només local (127.0.0.1, NFR-5): per debug; la via habitual és el
+      # gateway. Per accés remot, treure el prefix 127.0.0.1.
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      # L'imatge ES 9.x inclou curl (a diferència de eclipse-temurin:25-jre).
+      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  # Crea el topic videoteca-logs de manera reproduïble (no es confia en
+  # l'auto-create del broker): idempotent (--if-not-exists), 1 partició,
+  # factor de replicació 1 (un sol broker). Exita amb 0 (AC-15).
+  kafka-topics-init:
+    image: apache/kafka:4.4.0
+    container_name: videoteca_kafka_topics_init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092
+        --create --if-not-exists --topic videoteca-logs
+        --partitions 1 --replication-factor 1
+    restart: "no"
+
+  # Consumer de logs (Spring Boot 4 + Kafka + Elasticsearch): reps el topic
+  # videoteca-logs (grup videoteca-logs-group, ack MANUAL_IMMEDIATE,
+  # auto-offset-reset earliest), desa a Elasticsearch (índex `logs`) i el
+  # gateway l'exposa com a /api/logs/** (lb://LOGS). Port 8085 INTERN: cap
+  # al port de l'host (s'accedeix pel gateway; kafka-ui ja penja el 8085 de
+  # l'host cap al 8080). Sense appender propi (anti-loop, DT-4/AC-8). Es
+  # registra a Eureka com a LOGS. El healthcheck usa curl (afegit al
+  # Dockerfile del logs: desviació documentada del patró /dev/tcp de la
+  # casa, FR-4).
+  logs:
+    build:
+      context: ./services/logs
+    container_name: videoteca_logs
+    restart: unless-stopped
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      ELASTICSEARCH_URIS: http://elasticsearch:9200
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka/
+    depends_on:
+      kafka:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://127.0.0.1:8085/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  # Sisè productor de logs (FR-4b, Opció A): era l'únic microservei Java
+  # fora del stack. Sense client Eureka (l'appender no s'inscriu al
+  # registry), sense port a l'host i sense healthcheck propi: ningú el
+  # crida, l'appender només escriu al topic. El datasource va a
+  # jdbc:mariadb://mariadb:3306 (el yml portava 127.0.0.1, resolvable a
+  # ell mateix dins del contenidor); ddl-auto=update afege 3 taules
+  # (actors, movies, actor_filmography) a l'esquema Sakila — cap col·lisió
+  # de noms (FR-4b). Les credenciales MARIADB_USER/MARIADB_PASSWORD
+  # interpola els mateixos defaults que movies-service.
+  actors:
+    build:
+      context: ./services/actors
+    container_name: videoteca_actors
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mariadb://mariadb:3306/videoteca
+      SPRING_DATASOURCE_USERNAME: ${MARIADB_USER:-videoteca}
+      SPRING_DATASOURCE_PASSWORD: ${MARIADB_PASSWORD:-videoteca_dev}
+      # Appender de logs (SPEC-016 FR-1): productor de videoteca-logs.
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
 volumes:
   # Named volume persistent per a les dades de MariaDB
   mariadb_data:
   # Named volume persistent per a les dades de Kafka
   kafka_data:
+  # Named volume persistent per a les dades d'Elasticsearch (NFR-2/AC-5)
+  elasticsearch_data:

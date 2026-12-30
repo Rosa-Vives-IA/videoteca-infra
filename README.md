@@ -1,29 +1,36 @@
 # Videoteca — infra
 
-Infraestructura local de la **Videoteca**: 11 serveis (microserveis Java,
-frontend Nuxt, MariaDB, Kafka, Eureka, Kafka UI, phpMyAdmin i Mailpit)
-orquestrats amb Docker Compose. Els microserveis viuen en **submòduls**
-(`services/*`); aquest repositori porta el compose, les dades inicials, l'arnès
-de governança i la documentació.
+Infraestructura local de la **Videoteca**: 15 serveis orquestrats amb Docker
+Compose — 7 microserveis Java (6 productors de logs + el consumer `logs`),
+frontend Nuxt, MariaDB, Kafka, Elasticsearch, Eureka, Kafka UI, phpMyAdmin i
+Mailpit. Els microserveis viuen en **submòduls** (`services/*`); aquest
+repositori porta el compose, les dades inicials, l'arnès de governança i la
+documentació.
 
 ```
 navegador :3001 → frontend → gateway :8090 ─┬→ movies :8083 → MariaDB :3306
-                                            └→ kafka-service :8082 → Kafka :19092
-                                                        ▼ topic videoteca-events
-                                            notifications :8084 → Mailpit (SMTP :1025)
+                                            ├→ kafka-service :8082 → Kafka :19092
+│        ▼ topic videoteca-events
+│   notifications :8084 → Mailpit (SMTP :1025)
+└→ /api/logs/** → logs :8085 → Elasticsearch :9200
+
+(B1: els 6 productors Java — eureka, gateway, kafka-service, notifications,
+ movies, actors — publiquen al topic videoteca-logs; el consumer logs els
+ desa a Elasticsearch.)
 ```
 
 | Repositori | Contingut |
 |---|---|
 | **infra** (aquest) | Docker Compose, dades inicials, arnès, docs |
-| `videoteca-{actors,eureka,frontend,gateway,kafka,movies,notifications}` | cada servei (submòduls) |
+| `videoteca-{actors,eureka,frontend,gateway,kafka,logs,movies,notifications}` | cada servei (submòduls; `logs` = consumer B1) |
 
 ## Requisits previs
 
 - **Git** i **Docker** (amb Docker Compose v2). A més, res.
-- **Docker Desktop** (o Engine + Compose) amb ≥ **8 GB de RAM**: hi conviuen 6
-  JVM Spring Boot + Nuxt + MariaDB + Kafka.
-- **Accés als repositoris**: els 8 repos són a l'organització
+- **Docker Desktop** (o Engine + Compose) amb ≥ **8 GB de RAM**: hi conviuen 7
+  JVM Spring Boot (6 productors + `logs`) + Elasticsearch + Nuxt + MariaDB +
+  Kafka.
+- **Accés als repositoris**: els 9 repos són a l'organització
   [Rosa-Vives-IA](https://github.com/Rosa-Vives-IA) i són privats: cal disposar
   d'un compte de GitHub amb accés a l'organització.
 - **Sense credencials reals**: el compose té un default de dev per a cada
@@ -35,20 +42,23 @@ navegador :3001 → frontend → gateway :8090 ─┬→ movies :8083 → MariaD
 ```bash
 git clone https://github.com/Rosa-Vives-IA/videoteca-infra.git
 cd videoteca-infra
-git submodule update --init --recursive   # porta els 7 submòduls (serveis)
+git submodule update --init --recursive   # porta els 8 submòduls (serveis)
 cp .env.example .env                      # opcional: defaults de dev ja funcionen
 docker compose up -d --build
 ```
 
-El primer `up` compila les 6 imatges Java/Nuxt i **inicialitza MariaDB des de
-zero**: `resources/mariadb/videoteca-simple.sql` es monta a
-`/docker-entrypoint-initdb.d` i l'entrypoint carrega 5 taules, **1000
-pel·lícules** i 16 gèneres (només al primer init, amb el volum de dades buit).
+El primer `up` compila les 7 imatges Java + Nuxt, baixa Elasticsearch i
+**inicialitza MariaDB des de zero**: `resources/mariadb/videoteca-simple.sql`
+es monta a `/docker-entrypoint-initdb.d` i l'entrypoint carrega 5 taules,
+**1000 pel·lícules** i 16 gèneres (només al primer init, amb el volum de
+dades buit).
 
-> **`actors` no és al compose (decidit, B4):** `services/actors` és un
-> microservei independent amb codi i Dockerfile propis, però **no s'inclou al
-> compose** perquè l'alta i el pipeline de notifications no en fan servir.
-> Es compila amb `cd services/actors && mvn package` si el necessites.
+> **`actors` al compose (B1, FR-4b):** era l'únic microservei Java fora del
+> stack; el pla B1 el incorpora al compose com a **sisé productor de logs** —
+> sense port a l'host i sense healthcheck propi (ningú el crida; l'appender
+> només escriu al topic). El seu `ddl-auto: update` afegeix 3 taules
+> (`actors`, `movies`, `actor_filmography`) al DB, sense col·lisió amb
+> l'esquema Sakila.
 
 ## 2 · Adreces i ports (tots limitats a 127.0.0.1)
 
