@@ -1,4 +1,48 @@
-# Estado actual — Videoteca (última actualización: 2026-12-30)
+# Estado actual — Videoteca (última actualización: 2027-01-01)
+
+## Cambio 2027-01-01 (7): B1 tancat amb deute 0 — F5a (logs#4) + SPEC-017 v1.2.0
+
+### F5a — query capture (logs#4 merge `c0b7118`)
+
+- **logs#4** `feature/b1-f5a-query-capture` head `f725e12` → merge commit
+  **`c0b7118`** (merge commit, `expectedHeadSha` = f725e12, head
+  preservada al remote): `LogQueryServiceTest` **19/19** (14 base + 5
+  pin F5a), `ArgumentCaptor` sobre `ElasticsearchOperations.search`.
+  QA **PASS** (F1 low: newline final cosit per amend) + DA
+  **APPROVED_WITH_NOTES** (**4/4 mutacions**: M1 treure
+  `withTrackTotalHits`, M2 `Desc→Asc`, M3 swap `addClause`, M4 treure
+  `isBlank`; `esNoDisponible` verbatim 579 B MD5 `26ddf5c7…`; N3 taula
+  de mutacions al merge; N4 ançorra del pin = DA D3 del gate logs#1).
+- **Test del merge (3 be)**: diff d'arbre `f725e12..c0b7118` **buit**
+  (merge trivial), suite **19/19 al punt de merge** (`mvn -B verify`,
+  BUILD SUCCESS), smoke compose `up -d --build` (rebuild amb el gitlink
+  `c0b7118`) → 14 Up (11 amb health status) + sidecar exit 0 (15 serveis) i
+  `GET /api/logs` **200 en 25 s** (1210 docs a ES).
+- **Deutes B1: 0** (N1 matriu, N2 driver `ca4d152`, N4 context, F5
+  mesurat, AC-15 caveat documentat, F5a tancat).
+- **infra PR #9** `feature/b1-f5a-closure`: gitlink `e369fae`→`c0b7118`
+  + memòria (Cambio 7, learnings ×3, 00index, task_state) + a bord la
+  sync Rosa (convention `ebe27ad9` + 00index del working tree).
+
+### SPEC-017 v1.2.0 (B2) — re-gate round-3 tancat
+
+- Feedback humà (8 punts) aplicat → **v1.2.0** (694 línies, 21 AC +
+  matriu de traçabilitat). QA round 3 **PASS_WITH_NOTES** (8/8 aterrats,
+  0 pèrdues round-2; F14 frase partida, F15 pols, F16–F18 notes de
+  traça). DA round 3 **APPROVED_WITH_NOTES**: 8/8 aterrats, tancaments
+  round-2 tots presents, fets de binary re-firmats (FR-4.5/R4/R5: 4/4
+  experiments sostrets); **D1 (MEDIUM)** — les exclusions del sweep
+  només cobreixen la fixture, no el token de demo de la pròsia de
+  l'spec (mesurat: `gitleaks dir .` a infra = exit 1, 3×
+  `aws-access-token` al fitxer de l'spec) i el pas `dir` no n'hereda
+  el filtre → FR-4.4/AC-8 «0 troballes» insatisfiables com a text;
+  **D2 (LOW)** — AC-9 no porta «×4 variants de path»; **D3 (LOW)** —
+  typos L235/L282/L316/L381/L620/L650.
+- La v1.2.0 **no perdia** validesa d'aprovació humana: D1 era
+  l'únic compromís de dissenn i el fix va dins del lot (spec untracked,
+  PR 0 el porta, sense re-gate de mechanism).
+- Pendre: **lot de fixes F14–F18 + D1–D3** → **aprovació Rosa** → PR 0
+  `feature/b2-spec` → sèrie 1–13.
 
 ## Cambio 2026-12-30 (6): B1 PR 9 — integració compose + docs — **B1 TANCAT**
 
