@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# ============================================================================
+# tests/b2/run.sh — runner de fixtures de la B2 (SPEC-017, TDD §RED/GREEN).
+#
+# Aresta: fixture plantada → exit 1; neta → exit 0. Els casos s'afigen:
+# un cas per PR de la sèrie (PR 1: #2 guard skipTests).
+#
+# Ús:  tests/b2/run.sh          (fora del repo o hi dins, no importa)
+# Eix: els scripts no muten res (NFR-1) — el runner monta arbres temporals
+#      amb les fixtures plantades i els neteja en acabar.
+# ============================================================================
+set -u
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+PASS=0
+FAIL=0
+
+expect_exit() {
+  local expected="$1" label="$2"
+  shift 2
+  local rc=0 out=""
+  out="$("$@" 2>&1)" || rc=$?
+  if [ "$rc" -eq "$expected" ]; then
+    PASS=$((PASS + 1))
+    printf 'PASS  %-24s (exit %s)\n' "$label" "$rc"
+  else
+    FAIL=$((FAIL + 1))
+    printf 'FAIL  %-24s (esperava exit %s, ha tret %s)\n' "$label" "$expected" "$rc"
+    printf '%s\n' "$out" | sed 's/^/        /'
+  fi
+}
+
+# --------------------------------------------------------------------------
+# #2 — guard skipTests d'infra (FR-2.4): scripts/check-no-skiptests.sh
+#   [argument: arrel de l'escaneig; per defecta <arrel del repo>]
+#   bad  = Dockerfile.skiptests plantat  → exit 1 (missatge amb línia)
+#   ms   = pom amb maven.test.skip       → exit 1 (segon branch del pattern)
+#   good = Dockerfile net + buides       → exit 0
+# --------------------------------------------------------------------------
+GUARD="$ROOT/scripts/check-no-skiptests.sh"
+tmp_bad="$(mktemp -d)"
+tmp_good="$(mktemp -d)"
+tmp_ms="$(mktemp -d)"
+mkdir -p "$tmp_bad/services/bad" "$tmp_good/services/good" "$tmp_good/services/empty" "$tmp_ms/services/ms"
+cp "$ROOT/tests/b2/Dockerfile.skiptests" "$tmp_bad/services/bad/Dockerfile"
+cp "$ROOT/tests/b2/pom.maven-skip.xml" "$tmp_ms/services/ms/pom.xml"
+printf 'FROM eclipse-temurin:25-jre\nCOPY --from=build /app.jar /app.jar\n' \
+  > "$tmp_good/services/good/Dockerfile"
+
+expect_exit 1 "#2 bad (plantat)" bash "$GUARD" "$tmp_bad"
+expect_exit 1 "#2 bad-maven-skip" bash "$GUARD" "$tmp_ms"
+expect_exit 0 "#2 good (net)" bash "$GUARD" "$tmp_good"
+rm -rf "$tmp_bad" "$tmp_good" "$tmp_ms"
+
+printf '\n%s\n' "Runner B2: $PASS pass / $FAIL fail"
+[ "$FAIL" -eq 0 ] || exit 1

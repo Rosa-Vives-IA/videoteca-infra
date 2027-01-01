@@ -1,0 +1,11 @@
+// Fixture B2 (#2, SPEC-017 FR-2.4) — plantada per tests/b2/run.sh.
+// Còpia de la línia de build que els 7 Dockerfiles Java portaven:
+//   RUN mvn -B -q -DskipTests package   (vegeu services/gateway/Dockerfile:19)
+// El runner la còpia a un arbre temporal services/bad/Dockerfile i el
+// guard hi ha de trobar el salt de proves (exit 1, missatge fitxer:línia).
+FROM maven:3.9-eclipse-temurin-25 AS build
+COPY . .
+RUN mvn -B -q -DskipTests package
+FROM eclipse-temurin:25-jre
+COPY --from=build /build/app.jar /app/app.jar
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]
