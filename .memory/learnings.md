@@ -1,5 +1,19 @@
 # Aprendizajes — Videoteca
 
+- **Verify bytes, not the display: NBSP als patterns d'edit (2027-01-01,
+  SPEC-017, lot PR 0):** el fix de E1 (FR-4.3 «Abast del filtre»)
+  «feia failure» i dos `grep` també perdien el fix — els patrons
+  `oldString`/grep **copiats de la sortida renderizada** portaven un
+  **no-break space**, mentre `od -c`/`cat -A` mostraven bytes nítids al
+  fitxer. El retry per variants de l'edit tool (ignora quotes, dashes i
+  espais tipogràfics) **ja aplicava** el fix però reportava l'error
+  stale. Mateixa família el mateix dia: l'edició del changelog va
+  fer failure perquè l'ancera té **2** espais d'indentació, no 3 — resolt
+  per `sed` per nombre de línea. Lliçons: (i) quan una tool demostra
+  failure, reverificar al disc (`od -c`, `cat -A`, `git diff`) abans de
+  retomar; (ii) l'ancera d'un edit s'agafa de `cat -A`, no de la
+  sortida renderizada. Hermana de la del md5 (còpia verbatim a bytes).
+
 - **Query capture sense interns d'API: `ArgumentCaptor` sobre
   `ElasticsearchOperations.search` (2027-01-01, F5a, logs#4 `c0b7118`):**
   per pinjar la forma del query de `LogQueryService.findLogs`
