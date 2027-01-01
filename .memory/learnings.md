@@ -1,5 +1,32 @@
 # Aprendizajes — Videoteca
 
+- **Query capture sense interns d'API: `ArgumentCaptor` sobre
+  `ElasticsearchOperations.search` (2027-01-01, F5a, logs#4 `c0b7118`):**
+  per pinjar la forma del query de `LogQueryService.findLogs`
+  (trackTotalHits, sort desc, clàusules `term`, pageable) sense llançar
+  consultes: Mock del seul `ElasticsearchOperations` (l'stub manual és viable amb un sol constructor: `LogQueryService(ElasticsearchOperations)`),
+  `verify` implícit times(1) + `getValue()` per 1-cop i `times(4)` +
+  `getAllValues()` per a l'ordre. Fets **javap** (commons 4.1.2 /
+  SD-ES 6.1.2 / ES-java 9.4.8): `Pageable.getPageNumber()/getOffset()`
+  (**`getPage()` ja no hi és**), `BaseQuery.getTrackTotalHits():
+  Boolean`, `NativeQuery.getSortOptions()`, `TermQuery.field()/value()`,
+  `SortOrder.Desc`. Verd de bon dia (guard, no RED): la compensació
+  legítima és la **taula de mutacions del DA** (4/4 mutacions: treure
+  `withTrackTotalHits` → failure net; `Desc→Asc`; swap `addClause` →
+  ordre invertit; treure `isBlank` → clàusola buida). Precedents de
+  guard verd: `LogDocumentMappingTest`, `LogbackConfigurationTest`.
+- **Còpia verbatim verificada a bytes, no a l'ulls (2027-01-01, F5a):**
+  `esNoDisponible` (579 B) es copia verbatim del test base i el write
+  del fitxer es **truncà** en un moment (el mètode base va estar en
+  risc). Verificació final: 579 B + MD5 `26ddf5c7…` + `git diff` 0
+  contra la base (DA: «el trap del write truncat no va comptar»).
+  Lliçó: quan un write reuse contingut verbatim d'un fitxer existent,
+  provar MD5/diff — no només l'exit de `mvn`.
+- **commons 4.x: `Pageable.getPage()` ja no existeix (2027-01-01, F5a):**
+  Spring Data commons 4.1.2 exposa `getPageNumber()`/`getOffset()`; el
+  `getPage()` de generacions anteriors ja no hi és. Regla: `javap` a la
+  jar del `~/.m2` **abans** d'escriure el pin (mateix protocol de
+  verificació que la matriu kafka-clients).
 - **`driver-class-name: org.mariadb.jdbc.ClientDriver` mata el live-boot
   d'actors (2026-12-30, gate actors N2 — fix `ca4d152`):** el
   `application.yml` de actors portava la classe **legacy** del driver de
