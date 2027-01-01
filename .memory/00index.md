@@ -8,27 +8,26 @@
 | doc | líneas | qué contiene | secciones (##) |
 |-----|-------:|--------------|----------------|
 | `architecture` | 112 | stack, topología, reglas de red/Eureka, capa Spring Boot | Ver visión general · topología (**B1: logs + ES + actors al diagrama**) · servicios (8 submòduls; taula amb logs/kafka-topics-init/ES/kafka-ui) · Reglas (**+B1 logs centralitzats**, healthchecks curl) · Regla de capas |
-| `current-state` | 560 | estado del stack tras cada tarea (con evidencia) | **Cambio 2027-01-01 (7) B1 tancat deute 0 (F5a logs#4 `c0b7118`: 19/19, merge trivial, smoke compose; SPEC-017 v1.2.0 re-gate tancat QA+DA)** · (6) B1 PR 9 integració compose · (5) B1 PRs 4–7 · (4) gateway PR 3 `8b7a371` + spec v1.2.3 · (3) B1 PR 1+2+fix §3.5 · (2) SPEC-016 aprovada · (1) 4a valoració P1–P5 · 2026-12-29 (SPEC-016 v1.2.1) · 2026-12-28 (B4 tancat, tancament Bloc A, pipeline E2E, CORS/Mailgun) · 2026-12-27/18 … · **Governance SPEC-014** |
+| `current-state` | 596 | estado del stack tras cada tarea (con evidencia) | **Cambio 2027-01-01 (8) B1 tancat (PR #9 merge `adbc4f9`: gate QA PASS + DA AWN, amend D1–D5) + SPEC-017 v1.2.0 aprovada Rosa (PR 0 `feature/b2-spec`)** · (7) B1 tancat deute 0 (F5a logs#4 `c0b7118`) · (6) B1 PR 9 integració compose · (5) B1 PRs 4–7 · (4) gateway PR 3 `8b7a371` + spec v1.2.3 · (3) B1 PR 1+2+fix §3.5 · (2) SPEC-016 aprovada · (1) 4a valoració P1–P5 · 2026-12-29 (SPEC-016 v1.2.1) · 2026-12-28 (B4 tancat, tancament Bloc A, pipeline E2E, CORS/Mailgun) · 2026-12-27/18 … · **Governance SPEC-014** |
 | `databases` | 32 | decisions de BD, accés, esquema | MariaDB · Credencials (dev) · Esquema (**init automàtic** via compose) · Uso microservicios |
 | `decisions` | 80 | decisiones técnica (bullets, sin secciones) | — |
-| `learnings` | 427 | errores corregidos, documentados e indexados | **query-capture `ArgumentCaptor` (javap) · write-truncation trap (verbatim a bytes, MD5/diff) · commons 4.x `getPage()` removal** (2027-01-01, F5a) · F5 StatusManager · driver ClientDriver actors (N2) · matriu kafka-clients TANCADA · D1 in-suite · live-boot D1 per espècie · drift sync (L167) · 5t camp `exception` (2026-12-30) · §3.5 gate per PR (logs#1) · DT-3 ES 9.4.8 vs 8.17.4 · mapping-test sense ES · trampes appender · XML `--` al comment (G1) · D1 Boot 4 ERROR→fatal/addWarn · artifacts stale target/ + SIGPIPE + `.env.example` (2026-12-28) · convention branches PR · init mount MariaDB · Map.copyOf · application.yml indentat |
+| `learnings` | 440 | errores corregidos, documentados e indexados | **NBSP als patterns d'edit (verify bytes, not display)** (2027-01-01, PR 0) · query-capture `ArgumentCaptor` (javap) · write-truncation trap (verbatim a bytes, MD5/diff) · commons 4.x `getPage()` removal (2027-01-01, F5a) · F5 StatusManager · driver ClientDriver actors (N2) · matriu kafka-clients TANCADA · D1 in-suite · live-boot D1 per espècie · drift sync (L167) · 5t camp `exception` (2026-12-30) · §3.5 gate per PR (logs#1) · DT-3 ES 9.4.8 vs 8.17.4 · mapping-test sense ES · trampes appender · XML `--` al comment (G1) · D1 Boot 4 ERROR→fatal/addWarn · artifacts stale target/ + SIGPIPE + `.env.example` (2026-12-28) · convention branches PR · init mount MariaDB · Map.copyOf · application.yml indentat |
 | `security` | 53 | **nou (2026-12-28):** credencials, dades personals, límits de l'agent | Credencials dev-only · Dades personals · Què no pot fer un agent sense permís |
 | `videoteca/*` | — | recuerdos v1 del MCP `shared-memory` (1 archivo por `memory_write`) | per categoría |
 
 ## Hechos clave (TL;DR)
-- **B1 tancat amb deute 0 + SPEC-017 v1.2.0 (2027-01-01):** F5a =
+- **B1 tancat + SPEC-017 v1.2.0 aprovada (2027-01-01):** F5a =
   `LogQueryServiceTest` 19/19 (`ArgumentCaptor` sobre
   `ElasticsearchOperations.search`; pins javap: commons 4.1.2 sense
   `getPage()`, `getTrackTotalHits(): Boolean`); logs#4 merge `c0b7118`
   (merge trivial: diff d'arbre buit + suite al punt de merge + smoke
-  compose 15 serveis/`/api/logs` 200). **infra PR #9**
-  `feature/b1-f5a-closure`: gitlink `e369fae`→`c0b7118` + memòria +
-  carry Rosa (convention `ebe27ad9`). **SPEC-017 v1.2.0** (B2: 8 punts
-  de Rosa aplicats, 694 línies, matriu de traçabilitat) amb re-gate
-  round-3 **tancat** (QA PASS_WITH_NOTES F14–F18 + DA
-  APPROVED_WITH_NOTES D1–D3: el sweep ha d'excluir els tokens de demo
-  que porta la pròsia de l'spec) → lot de fixes → aprovació Rosa →
-  PR 0.
+  compose). **infra PR #9 merge `adbc4f9`** (gate §3.5: QA PASS + DA
+  APPROVED_WITH_NOTES, 5 notes LOW; amend de memòria `544aaa5`→`8b19920`
+  per D1–D5; remote head preservat) — **B1 deute 0**. **SPEC-017
+  v1.2.0** (B2: 5 norms #2/#4/#6/#7/#9 + 4 scripts + 4 workflows, 723
+  l., matriu de traçabilitat) amb re-gate round-3 **tancat** (F14–F18 +
+  D1–D3 aplicats) i **aprovada per Rosa** (chat OpenCode,
+  2027-01-01) → **PR 0** `feature/b2-spec` → sèrie 1–13.
 - **SPEC-016 (B1) v1.2.2 aprovada i en implementació (2026-12-30):**
   logs centralitzats — 6 productors → topic `videoteca-logs`
   (`KafkaLogbackAppender` custom) → servei `logs` (consumeix →
@@ -110,8 +109,8 @@
 ## Recuerdos v1 (shared-memory, project `videoteca`)
 - `convention/ebe27ad9…` — «Stakeholder de les specs = **Rosa** (humà),
   no Juan» (**v2, 2027-01-01**).
-- `task_state/813a164d…` — «SPEC-016 (B1): TANCAT deute 0 — F5a (logs#4
-  `c0b7118`) + SPEC-017 v1.2.0 re-gated» (**v10, 2027-01-01**).
+- `task_state/813a164d…` — «B1 TANCAT (PR #9 `adbc4f9`) + SPEC-017
+  v1.2.0 **aprovada** — PR 0 `feature/b2-spec`» (**v12, 2027-01-01**).
 - `decision/e2018af1…` — «Estrategia de separació B4: submòduls amb SHA pin»
   (**v2, 2026-12-28**).
 - `task_state/651969dd…` — «B4 tancat: matriu 7/7, 4 PRs de servei» (**v2,

@@ -1,5 +1,41 @@
 # Estado actual — Videoteca (última actualización: 2027-01-01)
 
+## Cambio 2027-01-01 (8): B1 tancat — PR #9 merge `adbc4f9` + SPEC-017 v1.2.0 **aprovada** (Rosa)
+
+### Gate §3.5 del PR #9 i merge
+
+- QA **PASS** (comment `8288509657`) + DA **APPROVED_WITH_NOTES**
+  (`8288508106`): diff de 6 fitxers reproduït, gitlink triple-identitat
+  (`c0b7118`), 3 béns del merge, memòria sense secrets; **5 notes LOW,
+  zero blocking**.
+- Amend de memòria `544aaa5` → **`8b19920`** (mateix abast de diff):
+  **D1** frase partida de learnings cosida («l'stub manual és viable
+  amb un sol constructor»); **D2** «no va comptar» + «4/4 mutacions»
+  (learnings + current-state); **D4** «14 Up (11 amb health status)»;
+  **D5** convention `ebe27ad9` → **v2** («(v1.2.0)», «el font CI» net,
+  00index sync). **D3** (00index 143 l. vs <60): preexistent, anotat.
+- Verdicts + tractament D1–D5 + transparència d'amend al PR:
+  comment `8288718467`.
+- Merge `merge` + `expectedHeadSha 8b19920` → merge commit **`adbc4f9`**
+  (parents `0b1d885` + `8b19920`); remote head `feature/b1-f5a-closure`
+  **preservat** (convention `f95dc9ab`), branch local esborrada;
+  `services/logs` @ `c0b7118` (heads/main). **B1 tancat, deute 0.**
+
+### SPEC-017 v1.2.0 — aprovació humana → PR 0
+
+- **Rosa** (stakeholder, chat OpenCode, 2027-01-01): *«okay, I approve
+  it, lets start if PR0»* sobre la **v1.2.0**. `## Aprovació` omplit
+  amb data + evidència; **Estat → Approved**. El lot de fixes
+  (F14–F18 + D1–D3) i el normalizat `mecanisme` (15+3+2, zero h-formes)
+  van dins de la mateixa rodola d'aprovació — sense re-gate de mecànica
+  (decisió round-3).
+- Bookkeeping: AC-19 i PR-plan #0 apunten `task_state` **v12** (v10
+  consumida per PR 9; v11→v12 per l'amend D1/D2 del gate PR 0).
+- **PR 0** `feature/b2-spec`: spec (**723 l.**, Approved) + memòria
+  (Cambio 8, learnings NBSP, `task_state` v12, 00index sync). Gate:
+  QA+DA sobre el document (METODOLOGIA §3.5/§4); aprovació ja
+  documentada.
+
 ## Cambio 2027-01-01 (7): B1 tancat amb deute 0 — F5a (logs#4) + SPEC-017 v1.2.0
 
 ### F5a — query capture (logs#4 merge `c0b7118`)
