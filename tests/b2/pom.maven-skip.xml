@@ -1,0 +1,15 @@
+<!-- Fixture B2 (#2, SPEC-017 FR-2.3) — segon branch del pattern del guard
+     (maven\.test\.skip). Plantat per tests/b2/run.sh a services/ms/pom.xml
+     (arbre temporal): el guard l'ha de cuinar (exit 1), igualment que
+     skipTests. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>cat.politecnicllevant.videoteca</groupId>
+  <artifactId>b2-fixture</artifactId>
+  <version>1.0</version>
+  <properties>
+    <maven.test.skip>true</maven.test.skip>
+  </properties>
+</project>
