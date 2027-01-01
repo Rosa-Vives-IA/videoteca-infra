@@ -1,0 +1,27 @@
+# .github/workflows/skiptests-guard.yml — guard d'infra (SPEC-017, #2, FR-2.4)
+#
+# Executa scripts/check-no-skiptests.sh sobre services/* a través dels
+# gitlinks checkejats (checkout amb `submodules: recursive`).
+#
+# Nota AC-16: els gitlinks de la sèrie 2–8 no pugen fins al PR 13, per tant
+# les referències pinjades porten realment Dockerfiles amb `-DskipTests` i
+# l'àgregat d'infra queda **vermell per senyal real** fins llavors. El
+# guard és non-required (allowed-to-fail) a la protecció de `main` fins al
+# PR 13; el gate exigit de la sèrie és el `ci.yml` de cada servei (verd
+# des del PR 2).
+name: skiptests-guard
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Guard skipTests (services/*)
+        run: scripts/check-no-skiptests.sh
