@@ -52,5 +52,24 @@ expect_exit 1 "#2 bad-maven-skip" bash "$GUARD" "$tmp_ms"
 expect_exit 0 "#2 good (net)" bash "$GUARD" "$tmp_good"
 rm -rf "$tmp_bad" "$tmp_good" "$tmp_ms"
 
+# --------------------------------------------------------------------------
+# #4 — sweep de credencials (FR-4.3/4.5, AC-7): scripts/check-secrets-sweep.sh
+#   --extra sobre la fixture tests/b2/secrets. La font no té .git → el sweep
+#   la cou (còpia mktemp + git init + commit) i l'escaneja com a repo propi:
+#   els finding surten amb paths relatius a la font (aws.txt) i el filtre de
+#   demo NO els menja → exit 1. ROOT = arrebúit buit (només s'escaneja la
+#   font extreta). Binary: GITLEAKS= al PATH o al PATH (sinó SKIP).
+# --------------------------------------------------------------------------
+SWEEP="$ROOT/scripts/check-secrets-sweep.sh"
+GBIN="${GITLEAKS:-$(command -v gitleaks 2>/dev/null || true)}"
+if [ -n "$GBIN" ]; then
+  SCRATCH="$(mktemp -d)"
+  expect_exit 1 "#4 extra (fixture)" env GITLEAKS="$GBIN" bash "$SWEEP" \
+    --extra "$ROOT/tests/b2/secrets" "$SCRATCH"
+  rm -rf "$SCRATCH"
+else
+  printf 'SKIP  %-24s (gitleaks no és al PATH; GITLEAKS=/path/gitleaks)\n' "#4 extra"
+fi
+
 printf '\n%s\n' "Runner B2: $PASS pass / $FAIL fail"
 [ "$FAIL" -eq 0 ] || exit 1

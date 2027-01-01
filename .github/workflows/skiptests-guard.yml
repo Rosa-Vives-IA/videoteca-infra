@@ -1,7 +1,9 @@
 # .github/workflows/skiptests-guard.yml — guard d'infra (SPEC-017, #2, FR-2.4)
 #
 # Executa scripts/check-no-skiptests.sh sobre services/* a través dels
-# gitlinks checkejats (checkout amb `submodules: recursive`).
+# gitlinks checkejats (checkout + submòduls explícits amb el mateix
+# secret SUBMODULE_TOKEN: la història dels 404/401 del runner és a
+# secrets-sweep.yml).
 #
 # Nota AC-16: els gitlinks de la sèrie 2–8 no pugen fins al PR 13, per tant
 # les referències pinjades porten realment Dockerfiles amb `-DskipTests` i
@@ -21,7 +23,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
+      - name: Submòduls (init + update explícit)
+        env:
+          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_TOKEN }}
+        run: |
+          tok=$(printf 'x-access-token:%s' "$SUBMODULE_TOKEN" | base64 -w0)
+          git config --global http.https://github.com/.extraheader "AUTHORIZATION: Basic $tok"
+          git submodule update --init --recursive
       - name: Guard skipTests (services/*)
         run: scripts/check-no-skiptests.sh

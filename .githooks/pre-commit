@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# ============================================================================
+# .githooks/pre-commit — gitleaks a l'stage amb filtre de demo (SPEC-017 #4)
+#
+# FR-4.2: mode natiu pre-commit de gitleaks 8.x (només fitxers staged).
+# Binary absent al PATH → avís + exit 0 (speed-bump local; el CI és
+# l'execució). Instal·lació per clone: git config core.hooksPath .githooks
+#
+# Diff amb el hook de sèrie (infra sol) — FR-4.3: el filtre a report s'hi
+# aplica també. Els finding a paths de demo (tests/b2/secrets, docs/specs,
+# docs/informes, .memory) no trenen el commit; els de la resta, sí.
+# ============================================================================
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks no és al PATH — speed-bump local omitit (el CI és l'execució; FR-4.2)"
+  exit 0
+fi
+report="$(mktemp)"
+gitleaks git --pre-commit --staged --redact -f json -r "$report" >/dev/null 2>&1
+kept="$(jq '[.[] | select((.File // "") | test("(^|/)(tests/b2/secrets|docs/specs|docs/informes|\\.memory)(/|$)") | not)]' "$report" 2>/dev/null)"
+rm -f "$report"
+n="$(jq 'length' <<<"${kept:-[]}" 2>/dev/null || echo 0)"
+if [ "${n:-0}" -gt 0 ]; then
+  echo "pre-commit: credencial a l'stage (filtre de demo aplicat):" >&2
+  jq -r '.[] | "  \(.File):\(.StartLine)  rule=\(.RuleID)"' <<<"$kept" >&2
+  exit 1
+fi
+exit 0
