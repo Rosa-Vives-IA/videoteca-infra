@@ -1,0 +1,6 @@
+# CODEOWNERS de infra (SPEC-017, FR-6.2): tots els fitxers pertanyen
+# al compte humà que firma les approvals del ruleset `Protect main`
+# (FR-6.3, require_code_owner_review). Decisió R2 (stakeholder,
+# 2027-01-02): el compte humà @rvives948 (admin de l'org) en lloc del
+# login de l'organització.
+* @rvives948

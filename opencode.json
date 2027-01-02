@@ -8,6 +8,23 @@
         ".memory/decisions.md",
         ".memory/learnings.md"
     ],
+    "permissions": [
+        {
+            "action": "*",
+            "resource": "*",
+            "effect": "allow"
+        },
+        {
+            "action": "edit",
+            "resource": "AGENTS.md",
+            "effect": "deny"
+        },
+        {
+            "action": "edit",
+            "resource": "**/AGENTS.md",
+            "effect": "deny"
+        }
+    ],
     "mcp": {
         "servers": {
             "shared-memory": {
