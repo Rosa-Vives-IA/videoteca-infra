@@ -14,9 +14,9 @@
 #
 # El runner (tests/b2/run.sh, cas #7) n'assermenta exit 1 amb els tres tipus
 # reportats; el compose viu (docker-compose.yaml) → exit 0 (AC-12). La demo
-# AC-13 captura todui: fixture → 3 violacions, compose real → passa.
+# AC-13 captura tot plegat: fixture → 3 violacions, compose real → passa.
 #
-#sense build: — i sense healthcheck ni ports addicionals: ni més ni menys
+# sense build: — i sense healthcheck ni ports addicionals: ni més ni menys
 #que el mínim perquè el compose sigui legal per a `docker compose config`.
 # ==============================================================================
 services:

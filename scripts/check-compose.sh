@@ -8,12 +8,18 @@
 #
 #   1. ports (FR-7.1.2): tota entrada de port publicat ha de tindre
 #      host_ip == "127.0.0.1". Un port sense host_ip (publicat a tots les
-#      interfícies) o amb 0.0.0.0/una altra IP = violació.
+#      interfícies) o amb 0.0.0.0/una altra IP = violació. Sense filtre per
+#      `published` (gate §3.5, DA N1): la long-syntax sense `published`
+#      normalitza {mode, target, protocol} — sense host_ip — però el runtime
+#      el publica a port efímera (0.0.0.0:32768->80/tcp, probe DA); i
+#      l'expose-only no consta a ports (v5.8.1: `ports: null`). Tota
+#      entrada de `ports` és, per tant, un mapping de port real.
 #   2. imatges (FR-7.1.3): tot camp `image` porta `:<tag>`; el tag no pot
 #      ser `latest` ni buit. Els serveis `build:`-only no s'avaluen: el
 #      compose normalitzat (v5.8.1) no els sintetitza `image` (verificat —
-#      els 8 serveis build-only d'infra noixen la clau). El pin per digest
-#      (`@sha256:…`) és més fort pero NO obligatori (FR-7.2).
+#      els 8 build-only d'infra no en tenen). El pin per digest
+#      (`@sha256:…`) és més fort pero NO obligatori (FR-7.2). La comparació
+#      de tag és literal: `LATEST` és un tag distint de `latest` (DA N4).
 #   3. healthchecks (FR-7.1.4): tot servei té `healthcheck` o consta a la
 #      llista d'excepcions (FR-7.2, justificades al script).
 #
@@ -81,9 +87,8 @@ PORTS_V="$(jq -r '
   .services | to_entries[]
   | . as $s
   | ($s.value.ports // [])[]
-  | select(.published != null)
   | select((.host_ip // "0.0.0.0") != "127.0.0.1")
-  | "ports   \($s.key)  port \(.published)→\(.target // "?")  host_ip=\(.host_ip // "(sense)")  ≠ 127.0.0.1"
+  | "ports   \($s.key)  port \(.published // "ephemeral")→\(.target // "?")  host_ip=\(.host_ip // "(sense)")  ≠ 127.0.0.1"
 ' <<<"$JSON")"
 
 # --- 2. Imatges pinades (FR-7.1.3) ------------------------------------------
@@ -122,12 +127,13 @@ report "$HEALTH_V"
 
 if [ "$VIOL" -gt 0 ]; then
   echo ""
-  echo "check-compose: $VIOL violacions sobre $FILE (ports $NP, imatges $NI, healthcheck $NH)" >&2
+  UNIT="violacions"; [ "$VIOL" -eq 1 ] && UNIT="violació"
+  echo "check-compose: $VIOL $UNIT sobre $FILE (ports $NP, imatges $NI, healthcheck $NH)" >&2
   exit 1
 fi
 
 # --- Comptes del encapçalat net (AC-12) --------------------------------------
-N_PORTS="$(jq '[.services[]?.ports[]? | select(.published != null)] | length' <<<"$JSON")"
+N_PORTS="$(jq '[.services[]?.ports[]?] | length' <<<"$JSON")"
 N_IMAGES="$(jq '[.services | to_entries[] | select(.value.image != null)] | length' <<<"$JSON")"
 N_HC="$(jq '[.services | to_entries[] | select(.value.healthcheck != null)] | length' <<<"$JSON")"
 
