@@ -96,3 +96,4 @@ Before implementing any Bloc B task:
 
 AI agents cannot approve specifications on behalf
 of human stakeholders.
+B2-AC10B-DEMO
