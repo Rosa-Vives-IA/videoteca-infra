@@ -7,8 +7,8 @@
 ## Documentos
 | doc | líneas | qué contiene | secciones (##) |
 |-----|-------:|--------------|----------------|
-| `architecture` | 112 | stack, topología, reglas de red/Eureka, capa Spring Boot | Ver visión general · topología (**B1: logs + ES + actors al diagrama**) · servicios (8 submòduls; taula amb logs/kafka-topics-init/ES/kafka-ui) · Reglas (**+B1 logs centralitzats**, healthchecks curl) · Regla de capas |
-| `current-state` | 639 | estado del stack tras cada tarea (con evidencia) | **Cambio 2027-01-02 (1) B2 PR 11 tancat (infra #17 merge `cf7c677`: compose segur FR-7, gate QA PASS_WITH_NOTES + DA AWN, N1 longport)** · (2027-01-01 (8)) B1 tancat (PR #9 `adbc4f9`) + SPEC-017 aprovada Rosa · (7)–(1) B1/F5a · 2026-12-29 SPEC-016 · 2026-12-28 B4 + Bloc A + E2E · Governance SPEC-014 |
+| `architecture` | 143 | stack, topología, reglas de red/Eureka, capa Spring Boot | Ver visión general · topología (**B1: logs + ES + actors al diagrama**) · servicios (8 submòduls; taula amb logs/kafka-topics-init/ES/kafka-ui) · **block `compose-topology` (FR-9.1: 15 files, a mà, l'script mai l'escrivia)** · Reglas (+B1 logs centralitzats, healthchecks curl) · Regla de capas |
+| `current-state` | 688 | estado del stack tras cada tarea (con evidencia) | **Cambio 2027-01-02 (2) B2 PR 12 tancat (infra #18 merge `a7f5921`: memory-sync FR-9, gate QA PWN + DA AWN, tractament `6e79c3f`)** · (1) PR 11 tancat (`cf7c677`) · (2027-01-01 (8)) B1 tancat + SPEC-017 aprovada Rosa · (7)–(1) B1/F5a · 2026-12-29 SPEC-016 · 2026-12-28 B4 + Bloc A + E2E |
 | `databases` | 32 | decisions de BD, accés, esquema | MariaDB · Credencials (dev) · Esquema (**init automàtic** via compose) · Uso microservicios |
 | `decisions` | 80 | decisiones técnica (bullets, sin secciones) | — |
 | `learnings` | 440 | errores corregidos, documentados e indexados | **NBSP als patterns d'edit (verify bytes, not display)** (2027-01-01, PR 0) · query-capture `ArgumentCaptor` (javap) · write-truncation trap (verbatim a bytes, MD5/diff) · commons 4.x `getPage()` removal (2027-01-01, F5a) · F5 StatusManager · driver ClientDriver actors (N2) · matriu kafka-clients TANCADA · D1 in-suite · live-boot D1 per espècie · drift sync (L167) · 5t camp `exception` (2026-12-30) · §3.5 gate per PR (logs#1) · DT-3 ES 9.4.8 vs 8.17.4 · mapping-test sense ES · trampes appender · XML `--` al comment (G1) · D1 Boot 4 ERROR→fatal/addWarn · artifacts stale target/ + SIGPIPE + `.env.example` (2026-12-28) · convention branches PR · init mount MariaDB · Map.copyOf · application.yml indentat |
@@ -16,14 +16,16 @@
 | `videoteca/*` | — | recuerdos v1 del MCP `shared-memory` (1 archivo por `memory_write`) | per categoría |
 
 ## Hechos clave (TL;DR)
-- **B2 en curs — PR 11 tancat (2027-01-02):** infra #17 merge `cf7c677`
-  (RED `28baf44` → GREEN `bfe452d` → REFACTOR `5f8857a` → tractament
-  `de7e240`). `check-compose.sh`: AC-12 viu nèt (13 ports/7 pinades/10 hc
-  + 5 excepcions) · AC-13 fixture 3 tipus · runner 9/0 · **DA N1**:
-  longport sense `published` s'escapava del gate (runtime el publica a
-  port efímera) → sense filtre (`expose`-only no consta a `ports`);
-  `compose-check` verd des del PR 11 (AC-16). Pendents: **PR 12**
-  memory-sync (FR-9), **PR 13** closure (gitlink ×8, cua 20 ítems).
+- **B2 en curs — PR 12 tancat (2027-01-02):** infra #18 merge `a7f5921`
+  (RED `0ccda3a` → GREEN `d7c9d02` → carry `b598074` → tractament
+  `6e79c3f`). `check-memory-sync.sh`: block `compose-topology` 15 files
+  a mà (NFR-5: hash identic abans/des) · AC-14/15 (drift sed generat en
+  calent, mai fixture 300 l.) · runner **14/0** · gate: QA PWN (F1
+  spec-gap fixture) + DA AWN (**17 mutacions, 15/17**; N1 MEDIUM
+  REFACTOR intracommit) · tractament: ports per conjunt + `(cap)`
+  tancat + assert exit-2. `memory-sync` verd des del PR 12. Pendents
+  només **PR 13** closure: gitlink ×8, informe 10 demos, memory sync
+  (cua 23 ítems), guards required/verds, lot de tractaments PR 10–12.
 - **B1 tancat + SPEC-017 v1.2.0 aprovada (2027-01-01):** F5a =
   `LogQueryServiceTest` 19/19 (`ArgumentCaptor` sobre
   `ElasticsearchOperations.search`; pins javap: commons 4.1.2 sense
@@ -117,8 +119,8 @@
 ## Recuerdos v1 (shared-memory, project `videoteca`)
 - `convention/ebe27ad9…` — «Stakeholder de les specs = **Rosa** (humà),
   no Juan» (**v2, 2027-01-01**).
-- `task_state/813a164d…` — «B2 — PRs 0–11 merged (compose check tancat
-   `cf7c677`) — pendents PR 12/13» (**v13, 2027-01-02**).
+- `task_state/813a164d…` — «B2 — PRs 0–12 merged (memory-sync tancat
+   `a7f5921`) — pendents PR 13» (**v14, 2027-01-02**).
 - `decision/e2018af1…` — «Estrategia de separació B4: submòduls amb SHA pin»
   (**v2, 2026-12-28**).
 - `task_state/651969dd…` — «B4 tancat: matriu 7/7, 4 PRs de servei» (**v2,

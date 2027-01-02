@@ -1,5 +1,54 @@
 # Estado actual — Videoteca (última actualización: 2027-01-02)
 
+## Cambio 2027-01-02 (2): B2 — PR 12 tancat (memòria al dia, FR-9): infra #18 merge `a7f5921`
+
+### PR 12 (rule #9) — `feature/b2-memory-sync` → merge `a7f5921`
+
+- 4 commits: RED `0ccda3a` (runner 10/3, exit 127) → GREEN `d7c9d02`
+  (13/0) → carry `b598074` (sync PR 11 a bord, Rosa convention) →
+  **tractament `6e79c3f`** (DA N2+N3+N4). Merge `merge` +
+  `expectedHeadSha 6e79c3f` (API==local); parents `cf7c677`+`6e79c3f`;
+  diff d'arbre buit; head remota preservada; branch local esborrada;
+  runner **14/0** al punt de merge; check-run `memory: success` al
+  propi merge.
+- **FR-9.1**: block `compose-topology` a `architecture.md` (marcatges
+  start/end, **15 files** canòniques `| servei | imatge/build | ports |`,
+  generat del compose viu, mantingut **a mà**). **FR-9.2**:
+  `check-memory-sync.sh [--compose] [--memory]` — trio
+  serveis/font/ports + estructura (duplicats, malmeses, ghosts), exit
+  0/1/2; **NFR-5**: només el llegix (hash runner 3 punts + demo 15b
+  `d5ebe480…` identic). **FR-9.3**: `memory-sync.yml` (verd des del
+  PR 12; required-vs-non-required al PR 13, AC-16).
+- **Demo #9**: AC-14 (15/8/7/13, exit 0) · AC-15 drift **generat en
+  calent** (sed 3001→3002 del compose viu, mai fixture 300 l. que
+  caduca; autoguard: sed no-op → #8 falla) → 1 diff legible · NFR-5
+  hash identic.
+- **Gate §3.5**: QA **PASS_WITH_NOTES** (`8313085586`; RED' a worktree
+  10/3 verbatim; F1 LOW = fixture estàtica del tree L118/L430,
+  spec-gap mateixa família F1≡N5 del #17; N1–N6 cosmètiques) + DA
+  **APPROVED_WITH_NOTES** (`8313161545`; **17 mutacions pròpies,
+  15/17 cuinades**; N1 MEDIUM REFACTOR intracommit; N2 ports
+  ordre-sensible; N3 runner sense exit-2; N4 `(cap` prefix; N5/N6
+  INFO). Tractament: comment `8313203431` (3.056 B, read-back identic).
+- **Tractament `6e79c3f`**: N2 ports per conjunt (`jq sort` al canó +
+  `tr|sort|paste` al block; probes: ordre invers → 0, port real 1026 →
+  diff) · N4 `(cap)` prefix tancat 5 car. (`(captain)` → diff;
+  `(cap)` → compatible) · N3 assert exit-2 al runner (13/0→**14/0**);
+  QA N2 (SHA carry `7d6380c`→`b598074` al body) → PATCH pre-merge
+  (read-back identic). 6 probes a `tractament-probes.txt`.
+- **Trampes** (cua #21–22, sync PR 13): (a) `awk -F'|'` — check `NF<4`
+  abans dels gsub + cel·la buida (`| c | c |` dóna NF=4 amb `$4=""`);
+  (b) here-string buit → **fantasma** «al block, no al compose» sense
+  nom (guard `f1` buit); (c) `jq '[.services] | length'` → 1 (corbata =
+  objecte); (d) **sed de la demo re-teclat** amb escaping rovellat →
+  no-op → demo mentida (exit 0): **copiar el pattern, no re-teclar**.
+- **Lot PR 13** (documental): DA N1≡QA N1 (REFACTOR, MEDIUM) + QA F1
+  (fixture estàtica) + lot ajornat PR 10/11 (`traktament.md`).
+- **Pendent**: **PR 13** `feature/b2-closure` — gitlink ×8 + informe
+  (10 demos) + lliurement B2 ✅ + memory sync (cua **23 ítems** →
+  learnings.md, 00index ≤60 l.) + AC-8 sweep + AC-20 live-build +
+  guards required/verds.
+
 ## Cambio 2027-01-02 (1): B2 — PR 11 tancat (compose segur, FR-7): infra #17 merge `cf7c677`
 
 ### PR 11 (rule #7) — `feature/b2-compose-check` → merge `cf7c677`
