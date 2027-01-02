@@ -174,7 +174,8 @@ decisions vs codi (rutes del gateway, `application.yml` de cada servei).
 ### B4. Repositori infra separat dels serveis (0,75) — ✅ tancat
 
 **On es troba**
-- Compose adaptat: `.gitmodules` (7 submòduls) + `context: ./services/<x>` a
+- Compose adaptat: `.gitmodules` (8 submòduls; eren 7 en B4, `logs` va
+  entrar a B1) + `context: ./services/<x>` a
   `docker-compose.yaml`; sistemàticament `docker compose up -d --build`.
 - Infra sense codi de serveis: `services/*` són tots submòduls; a `infra` només
   hi ha compose, `resources/`, arnès, memòria i docs.

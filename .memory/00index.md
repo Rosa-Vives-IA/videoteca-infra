@@ -8,10 +8,10 @@
 | doc | l. | secciones clave |
 |---|---:|---|
 | `architecture` | 143 | topología (B1: logs+ES+actors) · 8 submòduls · **block `compose-topology` (FR-9.1: 15 files a mà)** · Reglas (+logs, healthchecks) · capa Spring Boot |
-| `current-state` | 730 | **Cambio 2027-01-02 (3) B2 tancat (PR 13 `feature/b2-closure`)** · (2) PR 12 (`a7f5921`) · (1) PR 11 (`cf7c677`) · (8) B1 tancat + SPEC-017 · (7)–(1) B1/F5a · 2026-12-29 SPEC-016 · 2026-12-28 B4+Bloc A+E2E |
+| `current-state` | 770 | **Cambio 2027-01-02 (4) gate §3.5 PR 13 + tractament N1–N6** · (3) B2 tancat (PR 13) · (2) PR 12 (`a7f5921`) · (1) PR 11 (`cf7c677`) · (8) B1 tancat + SPEC-017 · (7)–(1) B1/F5a · 2026-12-29 SPEC-016 · 2026-12-28 B4+Bloc A+E2E |
 | `databases` | 32 | MariaDB · credencials dev · esquema (init automàtic) · movies-service |
 | `decisions` | 80 | decisions tècniques (bullets) |
-| `learnings` | 730 | B1/B0 (appender, D1, ES 9.4.8…) + **B2 SPEC-017: 23 ítems** |
+| `learnings` | 762 | B1/B0 (appender, D1, ES 9.4.8…) + **B2 SPEC-017: 25 ítems** |
 | `security` | 53 | credencials dev · dades personals · límits de l'agent |
 | `videoteca/*` | — | recuerdos v1 MCP `shared-memory` (per categoria) |
 
@@ -21,10 +21,11 @@
   `ci.yml` ×8 · #4 sweep 9 repos (`git`+`dir`) + hook ×9 + gitleaks
   8.30.1 · #6 deny `edit AGENTS.md` + CODEOWNERS + ruleset · #7
   `check-compose` · #9 `compose-topology` + `check-memory-sync`
-  (NFR-5). Runner **15/0**; informe **10 demos**; sweep **9→0** (AC-8);
+  (NFR-5). Runner **16/0**; informe **10 demos**; sweep **9→0** (AC-8);
   live-build AC-20 (15 serveis, Eureka 5, POST→201→email); AC-16
   guard→required (ruleset `31046366`); gates §3.5 per PR (4× PWN/AWN a
-  #12/#13/#17/#18). Check «tot ha entrat per
+  #12/#13/#17/#18; **#19 QA PASS + DA REJECT → tractament N1–N6**).
+  Check «tot ha entrat per
   PR»: `git log --first-parent --no-merges` → només el root.
 - **B1 tancat (2027-01-01, PR #9 `adbc4f9`):** 6 productors → topic
   `videoteca-logs` → `logs` → Elasticsearch **9.4.8** → gateway
@@ -44,7 +45,7 @@
 - **Credenciales:** només dev local; mai a `.memory` (regla 6).
 
 ## Recuerdos v1 (shared-memory, project `videoteca`)
-- `task_state/813a164d…` — B2 TANCAT PRs 0–13, deute 0 (**v15**).
+- `task_state/813a164d…` — PR 13 gate §3.5 + tractament, deute 0 (**v16**).
 - `convention/ebe27ad9…` — Stakeholder specs = **Rosa** (humà).
 - `convention/f95dc9ab…` — Preservar branch head de cada PR merged.
 - `decision/e2018af1…` — B4: submòduls amb SHA pin.

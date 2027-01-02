@@ -1,7 +1,8 @@
 # Informe B2 — Millores a les arnes de governance (SPEC-017)
 
 **Data:** 2027-01-02 · **Spec:** `docs/specs/SPEC-017-b2-millores-arnes.md`
-(v1.2.0, 723 l., **Approved** Rosa 2027-01-01) · **Pla:** 15 PRs
+(v1.2.0, 730 l., **Approved** Rosa 2027-01-01; sync de tancament
+PR 13: N2+N6) · **Pla:** 15 PRs
 (0 + sèrie 1–13) · **Resum:** 10 demos (AC-17: 5 falles + 5 passos) +
 tancament d'AC.
 
@@ -162,7 +163,7 @@ fallar mai). Gate PR#18: QA PASS_WITH_NOTES + DA APPROVED_WITH_NOTES
 
 ---
 
-## Evidència del runner (15/0 al punt de tancament)
+## Evidència del runner (16/0 al punt de tancament — post-tractament)
 
 ```
 PASS  #2 bad (plantat)         (exit 1)
@@ -178,10 +179,11 @@ PASS  #8 bad (drift 3001→3002) (exit 1)
 PASS  #8 diff legible          (token "3002")
 PASS  #8 good (sync)           (exit 0)
 PASS  #8 exit-2 (compose mort) (exit 2)
-PASS  #8 NFR-5 (hash)
+PASS  #8 NFR-5 (hash)         
 PASS  #4 extra (fixture)       (exit 1)
+PASS  #4b crash-buit (N1)      (exit 1)
 
-Runner B2: 15 pass / 0 fail
+Runner B2: 16 pass / 0 fail
 ```
 
 ## Tancament (cross-AC)
@@ -194,30 +196,44 @@ Runner B2: 15 pass / 0 fail
 - **AC-18**: `docs/lliurement.md` — B2 ✅ + checklist «Proves
   passant + B2» completada.
 - **AC-19**: memòria synciada — `current-state.md` (Cambio 2027-01-02
-  (2)+(3)), `learnings.md` (cua 23 ítems), `00index.md` (≤60 l.), MCP
-  `task_state/813a164d…` **v14→v15**.
+  (2)+(3)+(4)), `learnings.md` (cua 25 ítems), `00index.md` (≤60 l.),
+  MCP `task_state/813a164d…` **v14→v16** (v15 = commit de memòria;
+  v16 = gate §3.5 del PR 13 + tractament).
 - **AC-20**: live-build `docker compose up -d --build` post-sèrie →
   15 serveis sans, Eureka 5 clients, pipeline POST→201→email (vegeu
   l'evidència adjunta; build **amb tests** des dels Dockerfiles B2).
-- **AC-21**: NFR-4 mesurat — CI de sèrie mesurat amb cache calenta.
+- **AC-21**: NFR-4 mesurat — CI de sèrie amb cache calenta
+  (check-runs `ci` dels gitlinks pinjats, 2027-01-01): frontend
+  **6 s** (20:11:44→20:11:50Z); els 7 Java **40–50 s** (eureka 40 s,
+  gateway 44 s, movies 46 s, notifications 47 s, logs 47 s, kafka 49 s,
+  actors 50 s). Sostre NFR-4 (~10 min/repo): holgat ≥12×.
 
-## Lot de tractaments ajornats (documental)
+## Lot de tractaments ajornats (cua de gates §3.5) — aplicat al PR 13
 
-Documentat i resolt al PR 13 (cua de gates §3.5 de la sèrie):
+Cua de gates §3.5 de la sèrie, amb la **procedència** de cada lot
+(gate d'origen + comment de tractament) i el **fitxer** que el prova.
+El gate §3.5 del PR 13 (QA **PASS** `8313593812` + DA **REJECTED**
+`8313688992`, N1–N6) el tornava a cuinar: el DA va reproduir el N1
+del lot del sweep (falsa netesa de `sweep_pass`) i senyalava que
+l'informe donava el lot per «resolt» sense diff. Tractament: commit
+de tractament a `feature/b2-closure` (fixes = columna Fitxer(s));
+la resta, documents o ja eren admissibles.
 
-| Origem | Trobada | Tractament |
-|---|---|---|
-| PR 12 · DA N1≡QA N1 | fase REFACTOR intracommit (§2) | admissible: RED→GREEN identificable, 3 fixes intra-commit dins la finestra GREEN, documentats al body; sense commit REFACTOR forjable (precedent PR 11 `5f8857a`) |
-| PR 12 · QA F1 | fixture estàtica `compose-memory-drift.yaml` del tree L118/L430 | spec-gap: AC-15 satisfet a la lletra i l'esperit (drift generat en calent + autoguard); documentat al commit RED + body |
-| PR 11 · QA F1≡DA N5 | sync `submodules: recursive` + `SUBMODULE_TOKEN` | codificat al commit + body del PR 11 (evidència d'aprovació) |
-| PR 11 · QA F3≡DA N2 | hook `jq` guard | avís + exit 0 (el runner d'exits és cec) |
-| PR 11 · QA F2 | fixture README 2 findings | documentat |
-| PR 11 · DA N4 | README `hooksPath` (FR-4.2) | documentat |
-| PR 11 · DA N3 | test dedicat `--extra` | opcional (ja el porta el runner `#4`) |
-| PR 11 · DA N6 | allowlist wording | documentat |
-| PR 11 · DA N8 | `aws.txt` trailing `\n` | documentat |
-| PR 11 · DA N7/N9 | INFO | sobre el fitxer |
-| PR 10/11 | traktament complet | `/tmp/opencode/b2-pr10/traktament.md` |
+| Origem (gate) | Trobada | Tractament | Fitxer(s) |
+|---|---|---|---|
+| PR 9 · infra#12 · `8292979573` · N1 | `sweep_pass` cuina un crash del binari com a «0 troballes» (rc≠0 + stdout buit → `[]` davant del guard jq) | **Fixat PR 13**: branch de crash + cas al runner (#4b, stub `exit 3`) | `scripts/check-secrets-sweep.sh` · `tests/b2/run.sh` |
+| PR 9 · infra#12 · QA F1≡DA N5 | sync spec L205 `submodules: recursive` vs workflow real | **Fixat PR 13**: FR-2.4 + FR-4.3 (checkout pla + `SUBMODULE_TOKEN`; evidència al capdavant del workflow) | `docs/specs/SPEC-017…` |
+| PR 9 · infra#12 · QA F3≡DA N2 | hook sense guard de `jq` | **Fixat PR 13**: guard + avís | `.githooks/pre-commit` |
+| PR 9 · infra#12 · QA F2 | fixture README: 2 findings, no 1 | **Fixat PR 13**: nota (el README cita la clau) | `tests/b2/secrets/README.md` |
+| PR 9 · infra#12 · DA N4 | README `hooksPath` (FR-4.2) | **Fixat PR 13**: nota al README d'infra | `README.md` |
+| PR 9 · infra#12 · DA N3 | test dedicat `--extra` | opcional (ja el porta el runner `#4`) | — |
+| PR 9 · infra#12 · DA N6 | allowlist wording | documentat (spec R5) | — |
+| PR 9 · infra#12 · DA N8 | `aws.txt` trailing `\n` | **Fixat PR 13** | `tests/b2/secrets/aws.txt` |
+| PR 9 · infra#12 · DA N7/N9 | INFO | sobre el fitxer | — |
+| PR 11 · infra#17 · `8312810809` · QA F1≡DA N5 | PyYAML: NFR-2 no el llista; FR-7.1.1/R6 forcen «YAML → jq» impossible | **Fixat PR 13**: NFR-2 + FR-7.1.1 + R6 | `docs/specs/SPEC-017…` |
+| PR 12 · infra#18 · `8313203431` · DA N1≡QA N1 | fase REFACTOR intracommit (§2) | admissible: RED→GREEN identificable, 3 fixes intra-commit dins la finestra GREEN, documentats al body; sense commit REFACTOR forjable (precedent PR 11 `5f8857a`) | — (body) |
+| PR 12 · infra#18 · QA F1 | fixture estàtica `compose-memory-drift.yaml` del tree L118/L430 | spec-gap: AC-15 satisfet a la lletra i l'esperit (drift generat en calent + autoguard); documentat al commit RED + body | — (body) |
+| PR 10/11 | traktament complet | `/tmp/opencode/b2-pr10/traktament.md` | — |
 
 *Informe tancat amb l'AC-20 (live-build) i els guards verds d'AC-16
 com a condicions de merge del PR 13.*

@@ -728,3 +728,35 @@
     tractament `8313203431` (3.056 B, read-back byte-identical).
     **Lot PR 13** (documental): DA N1≡QA N1 (REFACTOR), QA F1 (fixture
     estàtica tree L118/L430, spec-gap F1≡N5), + lot ajornat PR 10/11.
+24. **`sweep_pass` false-clean: un scan cremat amb stdout buit passa
+    com a «0 troballes» (2027-01-02, DA gate PR 13 / infra#19, N1):**
+    `sweep_pass` feia `[]` davant del guard jq quan gitleaks sortia
+    amb rc≠0 i stdout buit (crash del binari) → «0 troballes, exit
+    0». El cosí: el lot ja l'havia assignat infra#12 (`8292979573`)
+    al PR 13 i l'informe el donava «resolt» sense diff. Fix: branch
+    de crash (violation «gitleaks exit 3 sense sortida») + cas
+    **#4b** al runner (stub `exit 3` autònom; ROOT = scratch dir
+    buit per cuinar-lo sol). Reproduït abans/des: script de HEAD +
+    stub → «2 fonts → 0 troballes» exit 0; post-fix → violation,
+    exit 1. Runner 15/0 → **16/0**; live sweep 9→0 intact. Lliçons:
+    (i) el mode de fall més greu d'un sweep de secrets és la
+    **falsa netesa** — cal distingir «0 troballes» de «l'anàlisi va
+    morir»; (ii) un runner d'exits és cec a un check mort (germà
+    del jq `index(.key)`, #19): el cas de mutació és l'únic que el
+    cuina; (iii) `git show HEAD:script` + stub = reproducció
+    abans/des en 30 s.
+25. **L'informe donava el lot per «resolt» sense diff — i la taula
+    de procedència mentia (2027-01-02, DA gate PR 13, N4 + REJECTED):**
+    la taula de «lot de tractaments ajornats» de l'informe de tancament
+    deia «documentat i resolt al PR 13» amb 8 files etiquetades «PR
+    11·» que eren el lot del **sweep** (gate infra#12, comment
+    `8292979573`, learnings #13); hi faltaven les files N1-sweep i
+    PyYAML (infra#17, `8312810809`) i el fitxer per trobada. El DA el
+    va caçar: REJECTED fonat en el lot, no en els tests. Fix: taula
+    amb **procedència** (gate d'origen + comment de tractament +
+    columna `Fitxer(s)`), files N1-sweep i PyYAML, i el lot **cuinat**
+    al branch (N1+N2+N3+N5+N6 + memòria). Lliçons: (i) un assert de
+    resolució necessita el **diff**, no la frase; (ii) la procedència
+    d'un lot de gate s'anota en néixer, no en resumir-la; (iii) el
+    «lleuger» del gate §3.5 de tancament no buida el deure: el PR
+    nomenat el lliura.

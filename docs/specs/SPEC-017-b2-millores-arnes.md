@@ -160,7 +160,9 @@ services/frontend/.github/workflows/ci.yml  # (#4, gitleaks only)
 - **FR-2.4 — Guard d'infra**: `scripts/check-no-skiptests.sh` escaneja
   `services/*/Dockerfile` i `services/*/pom.xml` (conscient de
   submòduls: lliurement si el submodule no està checkejat) i el workflow
-  `skiptests-guard.yml` el roda amb checkout `submodules: recursive`.
+  `skiptests-guard.yml` el roda amb checkout pla + init de submòduls
+  explícit amb `SUBMODULE_TOKEN` (el checkout `submodules: recursive`
+  mor a 404 al runner; vegeu FR-4.3).
 - **FR-2.5 — Excepció frontend**: `services/frontend` queda fora de la
   sèrie (Nuxt, sense suite de tests; l'exemple de mecanisme de l'enunciat
   és `mvn`-based). El frontend entra igual a la norma #4 (hook +
@@ -202,7 +204,10 @@ services/frontend/.github/workflows/ci.yml  # (#4, gitleaks only)
   NFR-3/R5), no una credencial. El demo de AC-7 cuina la fixture com a **repo
   propi** (cwd = `tests/b2/secrets`, rules per defecte, sense config
   d'infra) → salta.
-  Workflow `secrets-sweep.yml` amb checkout `submodules: recursive`.
+  Workflow `secrets-sweep.yml`: checkout pla + init de submòduls
+  explícit amb PAT de secret (`SUBMODULE_TOKEN`, extraheader global);
+  el checkout `submodules: recursive` mor a 404 al runner (learnings
+  #12).
 - **FR-4.4 — Barrat de tancament**: el sweep es roda sobre els 9
   repositoris al final (branch `main`/`master` actualitzada) = **0
   troballes** (checklist enunciat L334: «que cap repositori no conté
@@ -274,7 +279,7 @@ services/frontend/.github/workflows/ci.yml  # (#4, gitleaks only)
 
 - **FR-7.1 — `scripts/check-compose.sh [--file <compose>]`**:
   1. Resol el compose: `docker compose -f <file> config --format json`
-     (fallback: `config` YAML → jq; NFR-2).
+     (fallback: `config` YAML → python3/PyYAML; NFR-2).
   2. **Ports**: tota entrada de port publicat ha de tindre
      `host_ip == "127.0.0.1"`. Un port sense `host_ip` (publicat a tots
      les interfícies) o amb `0.0.0.0`/altra IP = violació. Verificat al
@@ -339,8 +344,9 @@ services/frontend/.github/workflows/ci.yml  # (#4, gitleaks only)
   argument `--file`/`--extra`) o en **branches de demo** (mai al compose
   viu del stack, o el reverteixen immediatament).
 - **NFR-2 — Dependències**: bash + `jq` + `docker compose` v2 + git als
-  scripts; gitleaks es descarrega al CI (binary pinjat, DT-1); cap
-  dependència nova dels Dockerfiles.
+  scripts; `python3` + PyYAML al path de fallback de FR-7.1.1; gitleaks
+  es descarrega al CI (binary pinjat, DT-1); cap dependència nova dels
+  Dockerfiles.
 - **NFR-3 — Privacitat**: gitleaks amb `--redact` a tot pas; els
   secrets de demo són **claus d'exemple d'AWS** (shape `AKIA` + 16
   caràcters `[A-Z2-7]`): la clau canònica dels docs
@@ -384,7 +390,8 @@ services/frontend/.github/workflows/ci.yml  # (#4, gitleaks only)
 | AC-16 | Al PR 13 els 4 workflows de infra (`skiptests-guard`, `secrets-sweep`, `compose-check`, `memory-sync`) corren al CI i van **verds**; `skiptests-guard` d'infra és **allowed-to-fail** (non-required) fins al PR 13 — l'àgregat vermell és **senyal real** (els gitlinks pinjats porten Dockerfiles amb `skipTests`) i el gate exigit de la sèrie és el `ci.yml` de cada servei (AC-2/AC-3); al PR 13 (bump de gitlinks) passa a required i verd. Vegeu Notes de seqüència | totes |
 | AC-17 | Informe `docs/informes/2027-01-XX-b2-millores-arnes.md` amb **10 demos** (5 falles + 5 passos), enllaços de PR i sortides | totes |
 | AC-18 | `docs/lliurement.md`: B2 ✅ + checklist «Proves passant + B2» completada | totes |
-| AC-19 | Memòria synciada: `current-state.md` (Cambio 7+8), `learnings.md`, `00index.md`, MCP `task_state` **v12** (v10 consumida per PR 9; v11→v12 amend D1/D2 del gate) | totes |
+| AC-19 | Memòria synciada: `current-state.md` (Cambio 7+8), `learnings.md`, `00index.md`, MCP `task_state` **v16** (v10 consumida per PR 9; v11→v12 amend D1/D2
+  del gate; v13–v15 = tancament B2; v16 = gate §3.5 del PR 13 + tractament) | totes |
 | AC-20 | No regressió: `docker compose up -d --build` post-sèrie → 15 serveis sans, Eureka 5 clients, pipeline POST→201→email intacte | totes |
 | AC-21 | Frontend (FR-2.5): `ci.yml` de gitleaks + hook; NFR-4: almenys un CI de la sèrie 2-8 es mesura (~10 min; mesurat quan la cache de dependències ja ha calent) | totes |
 
@@ -603,8 +610,8 @@ mecànica (AC-3).
   caràcters `[A-Z2-7]`, no EXAMPLE, entropy ≥ 3) — verificat saltant
   amb `--redact` al stdout (2027-01-01).
 - **R6 — Compose `--format json`**: cal compose ≥ 2.x recent; si el
-  host tinguera una versió antiga, fallback `config` (YAML) → jq. El
-  script ho detecta i tria.
+  host tinguera una versió antiga, fallback `config` (YAML) →
+  python3/PyYAML → JSON. El script ho detecta i tria.
 - **R7 — Demos a branches**: les branches de demo
   (`feature/b2-demo/*`) es **conserven al remote** (convenció B1: el
   professor mira els canvis per les branches); els secrets plantats es

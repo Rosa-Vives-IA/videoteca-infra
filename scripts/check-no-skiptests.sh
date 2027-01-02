@@ -10,8 +10,8 @@
 #
 # Abast (FR-2.4): services/*/Dockerfile i services/*/pom.xml. Conscient de
 # submòduls: un submodule no checkejat (directori sense els dos fitxers)
-# és avís, no error — al CI el checkout va amb `submodules: recursive`,
-# però un clone local pot anar parcial.
+# és avís, no error — al CI els submòduls s'inicialen de manera
+# explícita (`SUBMODULE_TOKEN`), però un clone local pot anar parcial.
 #
 # Ús:  scripts/check-no-skiptests.sh [root]   (per defecta: arrel del repo)
 # Eix: 0 = net · 1 = almenys una violació (fitxer:línia al report)

@@ -47,6 +47,12 @@ cp .env.example .env                      # opcional: defaults de dev ja funcion
 docker compose up -d --build
 ```
 
+> **Hooks de git (FR-4.2):** `git config core.hooksPath .githooks`
+> activa el `pre-commit` local — speed-bump de gitleaks sobre el diff
+> (l'Stack ja el porta: `.githooks/pre-commit`). Si `gitleaks` o `jq`
+> no són al PATH, s'omet amb avís; el CI (`secrets-sweep`) és
+> l'execució canònica.
+
 El primer `up` compila les 7 imatges Java + Nuxt, baixa Elasticsearch i
 **inicialitza MariaDB des de zero**: `resources/mariadb/videoteca-simple.sql`
 es monta a `/docker-entrypoint-initdb.d` i l'entrypoint carrega 5 taules,

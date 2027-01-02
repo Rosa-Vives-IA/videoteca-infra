@@ -1,5 +1,45 @@
 # Estado actual — Videoteca (última actualización: 2027-01-02)
 
+## Cambio 2027-01-02 (4): B2 — gate §3.5 del PR 13: QA PASS + DA REJECTED → tractament (N1–N6)
+
+### Gate §3.5 (lleuger, infra#19, head `e8c8af8`)
+
+- **QA PASS** (comment `8313593812`): 8/8 punts verms; F1/F2 INFO
+  (3× `aws-access-token` al cos de la SPEC-017 = tokens de demo, el
+  filtre els cobreix; stack 12 min, probe POST→201 id 1006 el tancà).
+- **DA REJECTED** (comment `8313688992`, 11.468 B): confirmacions
+  pròpies (runner 15/0 + no-gitleaks 14/0+SKIP; sweep 9→0 + mutació
+  1 trobada/exit 1 + `--extra` 2 troballes; gitlinks 8/8; AC-16 4/4 +
+  ruleset; AC-20 id 1007, Mailpit 2→3; check-compose 13/7/10+5;
+  check-memory-sync 15/0) + **N1–N6**. El REJECTED es fonamenta en el
+  lot ajornat: l'informe el donava «resolt» i el diff no el lliurava.
+- Decisió de tractament: commit **dalt** de `e8c8af8` (precedent PR 12
+  `6e79c3f`), merge amb `expectedHeadSha` del head post-tractament.
+
+### Tractament aplicat (5° commit del branch)
+
+- **N1 (MEDIUM)** — `sweep_pass` false-clean: rc≠0 + stdout buit →
+  `[]` davant del guard jq → «0 troballes, exit 0» (reproduït:
+  script de HEAD + stub `exit 3` → «2 fonts → 0 troballes»). Fix:
+  branch de crash (violation visible) + cas **#4b** al runner (stub
+  autònom). Runner **16/0**; live sweep 9→0 intact.
+- **N2 (MEDIUM)** — spec: FR-2.4 + FR-4.3 (`submodules: recursive` →
+  checkout pla + `SUBMODULE_TOKEN`), NFR-2 (+`python3`/PyYAML),
+  FR-7.1.1 + R6 (fallback YAML → python3/PyYAML).
+- **N3 (LOW)** — hook `jq` guard; nota fixture README (**2 findings**:
+  `README.md:9` + `aws.txt:8`, verificat); nota hooksPath al README
+  d'infra; `aws.txt` trailing `\n`.
+- **N4 (LOW)** — taula de tractaments de l'informe: procedència
+  recol·locada (sweep = PR 9/infra#12 `8292979573`; PyYAML = PR 11/
+  infra#17 `8312810809`; memòria = PR 12/infra#18 `8313203431`) +
+  files N1-sweep i PyYAML + columna Fitxer(s).
+- **N5 (LOW)** — AC-21/NFR-4 persistit: frontend **6 s**; Java
+  **40–50 s** (check-runs dels gitlinks pinjats, 2027-01-01).
+- **N6 (LOW)** — AC-19 spec: v12→**v16**.
+- **Opcional** — lliurement: 7→8 submòduls (B4→B1, `logs`).
+- **Memòria** — current-state (4), learnings **#24–25**, 00index,
+  task_state v15→**v16**. Merge pendent d'aprovació humana.
+
 ## Cambio 2027-01-02 (3): B2 — PR 13 tancat (`feature/b2-closure`): millores de l'arnès (SPEC-017)
 
 ### PR 13 (cross-AC) — `feature/b2-closure` → merge (PR #19)
