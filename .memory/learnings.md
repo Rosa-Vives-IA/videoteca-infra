@@ -438,3 +438,293 @@
   el missatge de l'appender diu «productidor no creat» — un test que
   pot fallar per dues coses no demostra res; ajustar el pin i
   re-verificar el RED **abans** del push (amend al commit no publicat).
+
+## B2 — millores de l'arnès (SPEC-017, 2027-01-01/02)
+
+1. **`set -e` + subshell amb exit 1 esperat** (bateria movies): el guard
+   replantat retorna exit 1 *per disseny*; dins d'un script `set -e`, el
+   subshell que retorna 1 mata l'script sencer (la bateria va morir al
+   segon pas). Lliçó: bateries amb exits mixtos esperats → sense `set -e`,
+   o capturar l'exit dins el subshell amb `echo "exit: $?"` (patró kafka
+   en onward).
+2. **sed multilinea amb `s|A\nB||`** (Dockerfile de notifications): el
+   pattern space de sed és per línia; el `\n` del pattern mai no fa
+   match. Dos `s` ambidextriants van deixar el bloc NOU i l'ANTIC
+   (COPY/RUN duplicats). Lliçó: edits multilínia → edit tool (anchor
+   exact); sed és per a una línia.
+3. **Typo `cii.yml` ×2** (bodies de PR de notifications i de frontend):
+   mateixa taula, dues vegades. Lliçó: des d'haver escrit un body,
+   re-LLEIXIP (fetch-replace) i grep dels noms de fitxer propis —
+   mateixa disciplina que l'auditoria ~BT~ de PR 11.
+4. **Resposta de `create_pull_request`: només `{id, html_url}`** — ni
+   `number` ni `body`. Lliçó: el number es fa `html_url.match(/\/pull\/(\d+)$/)`;
+   body/head/base es verifiquen amb `pull_request_read({method:"get"})`.
+5. **Assignees**: ni `create_pull_request` ni `update_pull_request`
+   exposem `assignees`; `issue_write({method:"update", issue_number,
+   assignees:[…]})` sí (un PR és una issue). `get_me` → **rvives948**
+   (compte personal del humà — el «compte personal del humà» de R2).
+   **Convenció (humà, sess 2027-01-01): tot PR es assigna a rvives948.**
+6. **Default branch de logs obsolet**: `feature/b1-logs-service` @
+   `7ffac5a` (ancestre de B1) vs tronc real `main` @ `c0b7118` (gitlink
+   d'infra + tots els merges). El PR base = `main`; el trigger `push`
+   del ci.yml = `[main]`. Neteja: switch del default branch → PR 13.
+7. **PyYAML 1.1**: `on:` d'un workflow es carrega com a boolean `True`
+   (`safe_load`). Innocui a GitHub (parser propi), però tota validació
+   python l'a nota — no és workflow trencat.
+8. **Idioma dels READMEs**: 7 repos Java = castell; `logs` + `frontend`
+   = català. La secció «CI i hooks» segueix l'idioma del README de cada
+   repo (no de la sèrie).
+9. **R3 tancat (logs)**: `mvn -B verify` = 19/19 tests, exit 0
+   (rehearsal local + CI del PR). Cap fallback a `mvn -B test` fet servir.
+10. **Truc ~BT~** (`String.fromCharCode(96)` + split/join): zero escapes
+    dins template literals de `execute`; estès a tots els bodies de la
+    sèrie (0 strays verifiés per read-back).
+11. **CI de sèrie**: 8/8 check-runs `ci` verds a l'obertura (AC-2);
+    logs 19:52:20→19:53:01. El gatega de la sèrie = aquest ci.yml per
+    repo; l'àgregat d'infra (AC-16) seguC vermell fins als bumps de
+    gitlink del PR 13 (disseny, no defecte).
+12. **404/401 dels submòduls al runner — tres rondes i un secret
+    (2027-01-01, PR 9 infra #12):** els dos workflows d'infra havien
+    de clonar 8 submòduls **germans** al runner (datacenter). Tres
+    firmes, tres diagnòstics:
+    (a) checkout@v4 `submodules: recursive` → `Repository not found`
+    (run 53192355626): el checkout mateix ja feia servir
+    `AUTHORIZATION: basic` + github.token;
+    (b) clone anònim (checkout pla + pas explícit) → 401 «could not
+    read Username» (llindar de clons anònims de GitHub, changelog
+    2026-10-19; actions/checkout#230/#2351);
+    (c) extraheader «Basic» + github.token (push #1, run 53206392375)
+    → `remote: Repository not found` 8/8: **el token de workflow és
+    d'abast de repo** — els 8 submòduls són altres repos i el fan
+    contestar 404 (anti-enumeració); l'anònim pur és 401.
+    Fix: **PAT al secret `SUBMODULE_TOKEN`** (SealedBox/PyNaCl,
+    recepta dels docs; PUT 201) + `AUTHORIZATION: Basic <b64>` al
+    config GLOBAL (el `submodule--helper clone` el llegeix).
+    Mesurat: anònic→401, base64-sense-esquema→401, «Basic…»→200;
+    HTTP/1.1 i protocol.version=0 anònims **no** salten el repte
+    (mesurat a les dues xarxes); 8/8 clons al PASS local (helper
+    off, HOME sandbox). Final (head 918cd8c): sweep **9→0 verd**
+    (run 53208620505); AC-7 negatiu al runner amb el plant (push #2,
+    run 53208199219: `aws-probe.txt:1 [git]` exit 1); guard vermell
+    per senyal real fins als bumps (AC-16, PR 13). Col·laterals:
+    (i) `-e` mata la captura `out=\"$(cmd)\"; rc=$?` (cal
+    `|| rc=$?`); (ii) el workflow contenia
+    `\"AUTHORIZATION=***\"` literal (artefacte de redaction al
+    write, hex-provat: 86 B amb `=***` mentre les lectures mostraven
+    `$tok`) — anchors de `cat -A`/hex, mai de la sortida
+    renderitzada; fix amb pattern chr-built; (iii) el «Persist
+    credentials» de checkout@v4 és dins
+    `if (settings.submodules)`: checkout pla no persistre res.
+
+13. **Gate §3.5 del PR #12 (PR 9/15, secrets sweep)**: QA **PASS_WITH_NOTES**
+    (comment `8292844740`) + DA **APPROVED_WITH_NOTES** (comment `8292909924`;
+    reptes (a)–(g) ✅; R1–R3 reproduccions pròpies: exit 3 sense sortida →
+    9→0 exit 0; `.env` no trackat git 0/dir 1; `-r -` sense `-f json` → FTL).
+    Solapaments: QA F1 ≡ DA N5 (spec L205 `submodules: recursive` vs checkout
+    pla + `SUBMODULE_TOKEN`) i QA F3 ≡ DA N2 (hook sense guard de jq).
+    **0 blocking** → lot de fixes al **PR 13** (tal com ja els encaminaven
+    els dos agents): N1 `sweep_pass` silencios si `rc≠0` i `$out` buit (1
+    línia); F1/N5 sync L205 amb evidència d'aprovació (3 rondes + keep
+    HTTPS+PAT); F3/N2 guard jq al hook; F2 README fixture (2 findings, no 1);
+    N4 nota hooksPath al README; N3 test dedicat `--extra`; N6 allowlist;
+    N8 `\n` final. N7–N9 INFO (consta). Tractament: comment `8292979573`.
+    Decisió: **cap amend post-gate** (els verdicts pinjen `918cd8c`; el PR 13
+    ja porta spec-sync + memòria + informe + gitlink bumps ×8). Merge amb
+    `expectedHeadSha 918cd8c1e7dbb0ce…` + head remot preservat (f95dc9ab).
+
+14. **L'artefacte del newline d'EOF en restaurar amb `sed`** (2027-01-02,
+    demo RED PR 10 / AC-9): els marcadors de la demo es treien amb
+    `sed -i '/^B2-PR10-RED-[123]$/d' AGENTS.md`, però `sed` reescriveix
+    el fitxer **amb newline final** i l'`AGENTS.md` d'infra no el té —
+    post-`sed` l'md5 `0b0c297c…` diferia de la referència `4276dcc9…`
+    per 1 byte. La demo GREEN (4/4 denied, zero escritures) ni l'hit:
+    l'md5 va romandre intacte. Lliçons: (i) la restauració neta d'un
+    fitxer de git és `git checkout -- <fitxer>`, mai `sed`/`echo` per
+    cuinar restauracions; (ii) després d'un `sed`, l'md5 no substitueix
+    el `git diff` (poden divergir per 1 byte d'un artefacte que no és
+    canvi de contingut).
+15. **DT-4 resolt: `**/AGENTS.md` ja cobreix el path absolut** (2027-01-02,
+    demo GREEN PR 10 / AC-9): el glob `**/AGENTS.md` del block
+    `permissions` va denegar les **4 variants** (arrel, nested, `./`,
+    absolut) amb el mateix `Permission denied: edit` (`permission.rejected`)
+    — el match s'aplica al path resós, no a la forma literal. La clàusula
+    DT-4 («si una variant passa, s'afegeix la que falti») **no salta**:
+    cap tercera entrada deny. I el deny és quirúrgic (controls AC-11):
+    `read` d'arrel i nested vius, `edit` d'un fitxer de control fora del
+    patró viu, shell viva — la base `allow *` no s'averanya.
+16. **Recuperació d'un fitxer de `/tmp` esborrat des de `opencode.db`**
+    (2027-01-02, recover del queue de learnings): la neteja de `/tmp`
+    va esborrar `b2-learnings-queue.md` (95 llinies, 13 items — el font
+    de la sync de memòria del PR 13). Els continguts dels tool-calls
+    originals (write/append/edit) sobreviuen a
+    `~/.local/share/opencode/opencode.db`, taula `session_part`, columna
+    `data` (JSON serialitzat amb `state.input.content` per a `write` i
+    els scripts de shell per als appendings). Recepta: query
+    `LIKE '%<nom-del-fitxer>%'` sobre `session_part`, ordenar per
+    `time_created`, i **re-executar els scripts originals** contra el
+    snapshot (`read` anterior, amb prefix de línia `N: ` a dedissorar).
+    Comptàvem: 3 tool-parts (write + 2 heredocs) > 95 llinies exactes
+    re-construdes + verificació de fidelitat (bytes 1-47 vs snapshot,
+    comptes d'items). Lliçó: els arxius de treball que visquin més
+    d'una sessió han de viure a `/tmp/opencode` (que hi són — el que
+    s'esborra va ser una neteja d'altres framents antics) o millor a
+    `.memory`/working dir; i si mai se'n va el fitxer, el DB el torna.
+
+17. **El symlink buida el deny de nom** (2027-01-02, DA gate PR 10 T5,
+    d-any a infra#13): `edit` a `AGENTS-link.md` (symlink → `AGENTS.md`)
+    = **Edited**; el marcador va al **línia 99 de l'objectiu** i l'md5
+    passà `4276dcc9…`→`ff7892cf…` (restaurat amb `git checkout` → md5 de
+    referència). El glob `**/AGENTS.md` matcha el **nom resós** del path
+    d'entrada, no resol l'enllaç: mateixa classe de residual que el shell
+    (DT-4). Mitja al lloc: CODEOWNERS `*` + `require_code_owner_review`
+    cuen qualsevol via al PR (el diff d'`AGENTS.md` és visible igualment).
+    Lliçó: un deny de nom necessita o deny per target-resolution o
+    cobertura per PR; el glob no n'és ni encara.
+
+18. **AC-10b al viu: waiver d'autor vs bloqueig real del code owner**
+    (2027-01-02, demo PRs #14–#16 d'infra, gate §3.5 PR 13): ruleset
+    `require_code_owner_review: true` + CODEOWNERS `* @rvives948` (compte
+    humà, R2) a `main`. Tres fets medibles:
+    (a) **Waiver d'autor**: PR que toca `AGENTS.md` amb autor `rvives948`
+    (l'únic code owner) i zero reviews mergega igual — #14 `c9bdb6c`
+    (13 s after CODEOWNERS a `main`) i #15 `cc7a366` (6 s after; l'hipòtesi
+    d'«avaluació stale» mor aqui). El requisit s'absorbeix quan l'autor ja
+    és code owner (patró Decepticon ADR-0012: 150 PRs, 0 blocats).
+    (b) **Bloqueig real**: #16 amb autor `RosaVivesM` (tercera identitat
+    de l'org, admin, per ser author sense ser code owner) →
+    `PUT /pulls/16/merge` → **405** «Repository rule violations found —
+    Waiting on code owner review from rvives948»; `mergeable_state:
+    blocked`; el botó «Merge pull request» desapareix del merge box (la
+    cara visual del mateix 405). Quirk: raw REST PUT → 404 (familia
+    `PUT /pulls/{n}`); el 405 canònic només via MCP `merge_pull_request`.
+    (c) **Approval → merge**: `pull_request_review_write` (method=create,
+    event=APPROVE, token = rvives948) → APPROVED 17:24:44Z →
+    `blocked → unstable` (unstable = guard CI no-requerit, AC-16) → click
+    UI de rvives948 → merge `e22580b` (`cc7a366`+`e26364c`), merged_by
+    rvives948 17:26:29Z; remote head preservat (`f95dc9ab`). Trampa UI
+    durant l'approval: «Start review» → Files changed amb sol «Viewed»
+    (sense toolbar de review) — es resolia amb l'API o canviant de
+    sessió. Verdict: AC-10b dues meitats; R2 «impossible o trivial» —
+    trivial when autor = code owner; impossible no es dona. Residu a
+    `main`: marcadors `B2-AC10B-DEMO{,2,3}` a `AGENTS.md` (neteja = PR
+    futur o es deixen com a marca). Antecedents: AC-10a GH013 re-test
+    post-merge (`ac10a-postmerge.txt`), AC-9 RED/GREEN transcripts.
+19. **Dues trampes del GREEN #7: jq `index(.key)` rebla el context i el
+    runner asserta exit, no sortida** (2027-01-02, check-compose.sh,
+    PR 11):
+    (a) **jq — context reblat per un pipe**: `select(($exempt | index(.key))
+    == null)` — dins `index(…)`, `.key` s'avalua sobre l'entrada del pipe
+    (l'array `$exempt`), no sobre l'entrada del select → `Cannot index
+    array with string "key"`; jq mor a stderr i, **sense `set -e`**,
+    `HEALTH_V` queda buit i el script continua com si mirés: la fixture
+    reportava 2 de 3 tipus (healthcheck mort en silenci) i el compose viu
+    l'error era harmless (tots tenen hc o excepció). El runner **no el
+    cujava**: asserta exit codes i tots dos tenien el correct (bad:
+    ports+images ja donen exit 1; good: 0 errors reals) — el va lliurar
+    la demo manual AC-13 (3 línies, no 2). Fix: `. as $s` +
+    `index($s.key)`. Lliçons: (i) tot jq dins `$(…)` sense `set -e` pot
+    matar-se en silenci — mirar la sortida, no només l'exit; (ii) un
+    runner d'exit-codes és **cega a un check mort** si el cas equivocat
+    no muda l'exit.
+    (b) **Apostrof dins d'un programa jq citat amb bash**: `s'espera`
+    dins `jq -r '…'` exiga `s'\''espera`; el write va produir `s'\'"'"'…`
+    i el programa resultante duia `s'''""espera` → la cadena jq es partia
+    a la meitat (`bash -n` **no** ho veu: sintaxi bash vàlida, jq mor
+    runtime). Fix: apostrof evitada (`host_ip=… ≠ 127.0.0.1`). Lliçon:
+    `bash -n` no valida jq; tot apostrof a un programa bash-single-quoted
+    és una trapa — o el `'\''`, o el treus.
+    (c) **Fets empírics de v5.8.1**: `9200:9200` sol normalitza **sense**
+    clau `host_ip` (el case «port sense host_ip» de FR-7.1.2, reportat
+    com a `(sense)`), no com a `0.0.0.0`; `0.0.0.0:80:80` explícit →
+    `host_ip: "0.0.0.0"` (també flag). Els 8 serveis build-only **no**
+    reuen `image` sintetitzada (el check d'imatges els salta sol).
+    Fallback NFR-2 verificat: `config` YAML → python3/PyYAML → jq →
+    15 serveis. **Lacuna de spec** (QA gate #17, F1 LOW): FR-7.1.1 deia
+    «fallback: `config` YAML → jq» — jq no parsea YAML de nativa — i
+    NFR-2 no llista python3/PyYAML (bash+jq+compose v2+git). La
+    implementació (YAML → python3/PyYAML → jq) és la correcta; la lacuna
+    és de la spec: fix al tancament (PR 13).
+20. **Gate §3.5 del #17: bypass long-syntax (DA N1 MEDIUM) i runner cec a
+    check mort (N2)** (2027-01-02, check-compose.sh):
+    (a) **N1**: una port amb `target` però **sense `published`** (long
+    syntax, o short `"80"`) normalitza a `{mode, target, protocol}` —
+    **sense ni `published` ni `host_ip`** — i el gate
+    `select(.published != null)` el deixava passar («nét — 0 ports»).
+    Però el runtime el **publica a port efímera** (`0.0.0.0:32768->80/tcp`,
+    probe DA). Desempató el differential: l'**expose-only no consta a
+    `ports`** (v5.8.1: `ports: null`) → tota entrada de `ports` és un
+    mapping real → la regla bona és «tota entrada ha de tindre host_ip
+    127.0.0.1», **sense filtre de published**. Probes: longport 0→1,
+    short-80 0→1, expose 0→0, viu 13/13. Fixture #7c al runner. Lliçó:
+    el gate d'un check el posa la **forma normalitzada** (provar abamb
+    probes), no el camp que et conveu filtrar.
+    (b) **N2**: M1/M2/M3 (mutar un check) **sobreviuen** al runner
+    d'exit-codes (la fixture té 3 violacions; l'exit 1 els demana'n 1).
+    Fix: 3 verificacions de resume per tipus al runner (5/0 → 9/0).
+    (c) Verdicts: QA **PASS_WITH_NOTES** (`8312677150`) + DA
+    **APPROVED_WITH_NOTES** (`8312743491`); F1≡N5 (PyYAML fora de NFR-2,
+    «YAML → jq» impossible literalment) = lacuna de **spec** → fix PR 13;
+    N3 (jq mort parcial = fals net) residu documentat al body; N4 `LATEST`
+    case-sensitive (tag distint, literal FR-7.1.3); N6–N8 INFO (exemples
+    stale, TDD dins §2, higiene). Check-run `compose: success` al propiu
+    PR (AC-16 cuina).
+    (d) **Tercera trampas del cicle (post-verdict, harness):**
+    `jq -Rs --arg e body '{body: $e}'` no llegeix l'stream — passa la
+    **cadena literal** `"body"` com a valor de `$e` i el payload surt
+    `{"body":"body"}` (el comment de tractament del #17 es va publicar
+    amb 4 caracters). `--arg` dóna valors **literalment**, no des
+    d'un fitxer. Fix: `jq -Rs '{body: .}' < fitxer.md` (stdin cru).
+    Read-back obligatori des del primer POST.
+21. **Tres trampes awk/here-string/jq del check-memory-sync** (2027-01-02,
+    GREEN PR 12):
+    (a) `awk -F'|'` amb `| c | c |` (2 cel·les + `|` final) dóna **NF=4**
+    amb `$4=""` — el check `NF < 4` (abans dels gsub) no le veia; i
+    referenciar `$4` quan NF=3 **feia créixer NF a 4** (la fila malmesa
+    passava sense ser vista) → check de cel·la buida (`$2||$3||$4 == ""`
+    → MALFORMED) **després** de la skip d'header/separador.
+    (b) Here-string **buit** `<<<""`: `read` retorna 0 i el cos s'executa
+    una iteració amb tot buit + `grep -Fxq ""` casa la línia buida →
+    fantasma «al block, no al compose» **sense nom**. Guard per `f1` buit.
+    (c) `jq '[.services] | length'` compta **elements de l'array d'un
+    sol objecte** → 1; el compte de serveis és `.services | length`
+    (corbata = objecte, no array).
+22. **El sed de la demo s'hava de COPIAR, no re-teclear** (2027-01-02,
+    demo AC-15): al bloc d'evidència vaig re-teclear el pattern amb
+    escaping d'herència de doble capa — `\"127\\.0\\.0\\.1:3001:3001\"`
+    dins de senzilles → sed veu `\\.` (backslash literal + sinistre) →
+    **no-op** → el «drift» sortia sincronitzat (exit 0, demo mentida).
+    El sed del runner (`"127\.0\.0\.1:3001:3001"`) és el ver. Cosina amb
+    la trampa `jq --arg` del #20: tot pattern que ja viu a un fitxer
+    s'**agafa d'aquell fitxer** (`sed -n 's/…/'` extret o execució tal
+    qual), mai es re-tecla de memòria.
+23. **Cicle PR 12 — memory sync (FR-9)** (2027-01-02, infra #18):
+    RED `0ccda3a` (10/3, exit 127) → GREEN `d7c9d02` (13/0) → carry
+    `b598074` (sync PR 11 a bord, Rosa convention). Cas #8 amb drift
+    **generat en calent** (sed del compose viu, mai fixture 300 l. que
+    caduca en blanc; autoguard: sed no-op → #8 falla esbroncant) —
+    desviació del tree L118/L430 ja codificada al RED + body; el lot
+    del PR 13 el recull (família F1≡N5). NFR-5 amb **hash 3-punts** al
+    runner (H_BEFORE/H_BAD/H_GOOD) + demo 15b (`d5ebe480…` abans/des).
+    CI: `memory` verd des del PR 12 (fitxers d'infra, no gitlinks);
+    `guard` vermell = AC-16. **Gate**: QA **PASS_WITH_NOTES**
+    (`8313085586`, 10.926 B, 13 seccions; RED' reproduït a worktree
+    `0ccda3a` 10/3 verbatim; cross-check 3 files del block = verbatim
+    exemples spec; NFR-5 «sense cap escriptora» per grep; F1 LOW
+    fixture + N1–N6 cosmètiques). Sèrie B2 infra: gates a #12/#13/#17/
+    #18, quatre PASS_WITH_NOTES, zero blocking.
+    (e) **DA** **APPROVED_WITH_NOTES** (`8313161545`, 10.334 B): bateria
+    pròpia de **17 mutacions** — 15/17 cuinades (afegir/treure servei,
+    imatge, port, **ordre** mail, `(cap)`↔ports, cel·la buida→MALFORMED,
+    **NBSP que sobreviu al trim** `[ \t]`, duplicat, malmesa NF=2/NF=4,
+    ghost, ephemeral, header sol, marcatges buits/sense → exit 2).
+    2 escapats: `(captain)` (prefix) i header repetit (salt global).
+    N1 **MEDIUM** (REFACTOR intracommit) + N2/N3/N4 LOW + N5/N6 INFO.
+    (f) **Tractament** `6e79c3f`: N2 ports per conjunt (jq `sort` al
+    canon + `tr|sort|paste` al block — la normalització no cega: port
+    real 1026 → diff), N4 `(cap` → prefix tancat `(cap)` (`(captain)` →
+    diff; `(cap)` legítim → compatible), N3 assert exit-2 al runner
+    (13/0 → **14/0**); QA N2 (SHA carry `7d6380c`→`b598074`) → PATCH
+    de body pre-merge. 6 probes + AC-14/15 re-check. Comment de
+    tractament `8313203431` (3.056 B, read-back byte-identical).
+    **Lot PR 13** (documental): DA N1≡QA N1 (REFACTOR), QA F1 (fixture
+    estàtica tree L118/L430, spec-gap F1≡N5), + lot ajornat PR 10/11.

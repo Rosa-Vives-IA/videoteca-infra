@@ -1,5 +1,47 @@
 # Estado actual — Videoteca (última actualización: 2027-01-02)
 
+## Cambio 2027-01-02 (3): B2 — PR 13 tancat (`feature/b2-closure`): millores de l'arnès (SPEC-017)
+
+### PR 13 (cross-AC) — `feature/b2-closure` → merge (PR #19)
+
+- **Gitlink ×8** (`cf9c5f8`): actors `8e7798a`, eureka `0315834`,
+  frontend `dd5798a`, gateway `2df36db`, kafka `dfb01c7`, logs
+  `2ecf07b`, movies `5f8539e`, notifications `aff6e7d` — local==origin
+  després de fetch (AC-5); amb el bump, **`skiptests-guard` passa a
+  required i verd** (AC-16; els Dockerfiles pinjats ja porten la
+  matriu B2). Mecanisme: regla `required_status_checks` al ruleset
+  `31046366` (context `guard`, `strict=false`,
+  `do_not_enforce_on_create=true`); `compose`/`memory`/`sweep`
+  segueixen non-required (només el guard transiciona, L560-562);
+  PR #19 `unstable`→`clean` en aplicar-ho. 4/4 check-runs verds.
+- **AC-17 — informe** `docs/informes/2027-01-02-b2-millores-arnes.md`:
+  **10 demos (5 falles + 5 passos)** amb enllaços de PR i sortides;
+  runner B2 **15/0** (el cas `#4` amb gitleaks 8.30.1 descarregat al
+  PATH); taula d'enllaços infra (#10–#18) + sèrie 2–8 (gateways/kafka/
+  notifications/eureka/movies #3, actors/logs #5, frontend #1).
+- **AC-8 — sweep de tancament**: `check-secrets-sweep.sh` → **9 fonts
+  → 0 troballes** (git+dir, filtre de demo) sobre main/master
+  actualitzat (2027-01-02).
+- **AC-20 — live-build** `up -d --build` amb tests: **15 serveis**
+  (14 Up + `kafka-topics-init` Exited (0)), **Eureka 5 clients**
+  (GATEWAY/KAFKA/LOGS/MOVIES/NOTIFICATIONS), pipeline
+  `POST /api/movies` → **201** (id 1005) → Mailpit **0→1**. Trampa:
+  el POST va en **snake_case** (`anio_estreno`/`genero_id`); camelCase
+  → 400.
+- **AC-18 — lliurement**: B1 ✅ (escriptura de tancament: SPEC-016
+  v1.2.3, 6 productors, ES 9.4.8, D1 addWarn, logs#4 19/19) + B2 ✅
+  (5 normes, 15 PRs, informe 10 demos) + checklist «Proves passant +
+  B2» completada.
+- **AC-19 — memòria**: `learnings.md` **730 l.** (+23 ítems B2, cua
+  buïdada), `00index.md` **≤60 l.** (reescrit), `current-state`
+  (2)+(3), MCP `task_state/813a164d…` **v14→v15** (v15 = post-merge,
+  precedent B1 Cambio (8)).
+- **Lot de tractaments** (documental, resolt a l'informe): DA N1≡QA N1
+  PR 12 (REFACTOR intracommit) + QA F1 PR 12 (fixture `compose-memory-
+  drift.yaml`, spec-gap) + lot ajornat PR 10/11 (`traktament.md` +
+  traktaments PR 11: F1≡N5, F3≡N2, F2, N3, N4, N6, N8, N7/N9 INFO).
+- **B2 TANCAT**: PRs 0–13, gates §3.5 a la sèrie, deute 0.
+
 ## Cambio 2027-01-02 (2): B2 — PR 12 tancat (memòria al dia, FR-9): infra #18 merge `a7f5921`
 
 ### PR 12 (rule #9) — `feature/b2-memory-sync` → merge `a7f5921`
