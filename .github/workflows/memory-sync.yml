@@ -1,0 +1,24 @@
+# .github/workflows/memory-sync.yml — guard de memòria d'infra (SPEC-017,
+# #9, FR-9.3)
+#
+# Roda scripts/check-memory-sync.sh en cada PR: el block `compose-topology`
+# de .memory/architecture.md contra el compose viu (FR-9.2). El script només
+# usa `docker compose config` (parse pur, sense daemon) i el compose v2 ja va
+# al ubuntu-latest; ni build ni submòduls (compose i .memory viuen a infra).
+#
+# Nota AC-16: required-vs-non-required a la protecció de `main` és del PR 13,
+# junt amb els altres tres workflows.
+name: memory-sync
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  memory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: check-memory-sync (FR-9.2)
+        run: bash scripts/check-memory-sync.sh

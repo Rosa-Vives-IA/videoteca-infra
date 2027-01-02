@@ -82,6 +82,37 @@ submòdul.
 | mail            | (imagen `axllent/mailpit:v1.35.1`) | SMTP 127.0.0.1:1025, UI/API 127.0.0.1:8025 |
 | phpmyadmin      | (imagen `phpmyadmin/phpmyadmin:5.2`) | —                                |
 
+### Topologia de desplegament (block `compose-topology`)
+
+Dades de desplegament **machine-readable** que `scripts/check-memory-sync.sh`
+compara amb el compose (FR-9.1/9.2): **15 files** (un per servei), fila
+canònica `| servei | imatge:tag o build (services/<x>) | ports host |`, peu
+de port `IP:portHost:portCont` (llista per `,` o `(cap)` + nota). Block
+**mantingut a mà** — l'script el **llegix**, mai l'escrivia (NFR-5,
+anti-circularitat; el runner prova el hash abans/des). Abast: topologia de
+desplegament (serveis, imatges/builds, ports), **no** la consistència
+arquitectònica completa (topics Kafka, BD, Eureka, rutes del gateway).
+
+<!-- compose-topology:start -->
+| servei | imatge/build | ports host |
+|---|---|---|
+| actors | build (services/actors) | (cap) |
+| elasticsearch | docker.elastic.co/elasticsearch/elasticsearch:9.4.8 | 127.0.0.1:9200:9200 |
+| eureka | build (services/eureka) | 127.0.0.1:8761:8761 |
+| frontend | build (services/frontend) | 127.0.0.1:3001:3001 |
+| gateway | build (services/gateway) | 127.0.0.1:8090:8080 |
+| kafka | apache/kafka:4.4.0 | 127.0.0.1:9092:9092 |
+| kafka-service | build (services/kafka) | 127.0.0.1:8082:8081 |
+| kafka-topics-init | apache/kafka:4.4.0 | (cap) |
+| kafka-ui | provectuslabs/kafka-ui:v0.7.2 | 127.0.0.1:8085:8080 |
+| logs | build (services/logs) | (cap) — 8085 intern |
+| mail | axllent/mailpit:v1.35.1 | 127.0.0.1:1025:1025,127.0.0.1:8025:8025 |
+| mariadb | mariadb:11.8 | 127.0.0.1:3306:3306 |
+| movies-service | build (services/movies) | 127.0.0.1:8083:8083 |
+| notifications | build (services/notifications) | 127.0.0.1:8084:8081 |
+| phpmyadmin | phpmyadmin/phpmyadmin:5.2 | 127.0.0.1:8080:80 |
+<!-- compose-topology:end -->
+
 ## Reglas
 - El **frontend nunca habla directo** con los microservicios de datos: siempre
   a través del gateway. La URL del gateway es solo de servidor

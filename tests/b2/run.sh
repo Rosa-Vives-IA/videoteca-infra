@@ -77,6 +77,44 @@ for tok in "ports 1" "imatges 1" "healthcheck 1"; do
 done
 
 # --------------------------------------------------------------------------
+# #8 — memory sync (FR-9.2, AC-14/15): scripts/check-memory-sync.sh
+#   [--compose <f>] [--memory <f>].
+#   bad  = compose viu amb frontend 3001→3002 (drift generat en calent del
+#          compose, sense tocar el block) → exit 1 amb diff legible
+#   good = compose viu + block de .memory/architecture.md → exit 0 (AC-14)
+#   exit-2 = compose no resolgut (DA N3 del gate §3.5: els guards d'entorn
+#           s'havien de veure al runner, no només a la bateria manual)
+#   NFR-5: hash de .memory/architecture.md abans i després de cada execució
+#          (l'script només el LLEIX; si l'escrigués el check no podria
+#          fallar mai).
+# --------------------------------------------------------------------------
+MEMCHECK="$ROOT/scripts/check-memory-sync.sh"
+MEMFILE="$ROOT/.memory/architecture.md"
+H_BEFORE="$(md5sum "$MEMFILE" | cut -d' ' -f1)"
+DRIFT="$(mktemp)"
+sed 's/"127\.0\.0\.1:3001:3001"/"127.0.0.1:3002:3002"/' \
+  "$ROOT/docker-compose.yaml" > "$DRIFT"
+expect_exit 1 "#8 bad (drift 3001→3002)" bash "$MEMCHECK" --compose "$DRIFT" --memory "$MEMFILE"
+H_BAD="$(md5sum "$MEMFILE" | cut -d' ' -f1)"
+
+OUT8="$(bash "$MEMCHECK" --compose "$DRIFT" --memory "$MEMFILE" 2>&1)" || true
+case "$OUT8" in
+  *"3002"*) PASS=$((PASS + 1)); printf 'PASS  %-24s (token "3002")\n' "#8 diff legible" ;;
+  *)        FAIL=$((FAIL + 1)); printf 'FAIL  %-24s (no hi ha "3002" al diff)\n' "#8 diff legible" ;;
+esac
+
+expect_exit 0 "#8 good (sync)" bash "$MEMCHECK" --compose "$ROOT/docker-compose.yaml" --memory "$MEMFILE"
+H_GOOD="$(md5sum "$MEMFILE" | cut -d' ' -f1)"
+expect_exit 2 "#8 exit-2 (compose mort)" bash "$MEMCHECK" --compose /nope.yaml --memory "$MEMFILE"
+rm -f "$DRIFT"
+
+if [ "$H_BEFORE" = "$H_BAD" ] && [ "$H_BAD" = "$H_GOOD" ]; then
+  PASS=$((PASS + 1)); printf 'PASS  %-24s\n' "#8 NFR-5 (hash)"
+else
+  FAIL=$((FAIL + 1)); printf 'FAIL  %-24s (architecture.md mutat per l%s\\047script)\n' "#8 NFR-5 (hash)"
+fi
+
+# --------------------------------------------------------------------------
 # #4 — sweep de credencials (FR-4.3/4.5, AC-7): scripts/check-secrets-sweep.sh
 #   --extra sobre la fixture tests/b2/secrets. La font no té .git → el sweep
 #   la cou (còpia mktemp + git init + commit) i l'escaneja com a repo propi:
