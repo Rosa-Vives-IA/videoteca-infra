@@ -8,7 +8,7 @@
 | doc | l. | secciones clave |
 |---|---:|---|
 | `architecture` | 143 | topología (B1: logs+ES+actors) · 8 submòduls · **block `compose-topology` (FR-9.1: 15 files a mà)** · Reglas (+logs, healthchecks) · capa Spring Boot |
-| `current-state` | 770 | **Cambio 2027-01-02 (4) gate §3.5 PR 13 + tractament N1–N6** · (3) B2 tancat (PR 13) · (2) PR 12 (`a7f5921`) · (1) PR 11 (`cf7c677`) · (8) B1 tancat + SPEC-017 · (7)–(1) B1/F5a · 2026-12-29 SPEC-016 · 2026-12-28 B4+Bloc A+E2E |
+| `current-state` | 800 | **Cambio 2027-01-02 (5) SPEC-018 B3 Draft (PR 0)** · (4) gate §3.5 PR 13 + tractament N1–N6 · (3) B2 tancat · (2) PR 12 · (1) PR 11 · (8)–(1) B1 · 2026-12-29 SPEC-016 · 2026-12-28 B4+Bloc A+E2E |
 | `databases` | 32 | MariaDB · credencials dev · esquema (init automàtic) · movies-service |
 | `decisions` | 80 | decisions tècniques (bullets) |
 | `learnings` | 762 | B1/B0 (appender, D1, ES 9.4.8…) + **B2 SPEC-017: 25 ítems** |
@@ -16,6 +16,9 @@
 | `videoteca/*` | — | recuerdos v1 MCP `shared-memory` (per categoria) |
 
 ## Hechos clave (TL;DR)
+- **B3 EN CURS (2027-01-02, SPEC-018 v1.0.0 Draft, PR 0)**: funnel
+  anònim (5 events, uid, `funnel_interaccio`, 3 endpoints, `/funnel`,
+  7è appender, 16è servei, 9è submòdul); 8 PRs; gate §3.5 + aprovació.
 - **B2 TANCAT (2027-01-02, SPEC-017 v1.2.0, 15 PRs 0–13):** norms
   #2/#4/#6/#7/#9 → 4 scripts + 4 workflows. #2 guard skipTests +
   `ci.yml` ×8 · #4 sweep 9 repos (`git`+`dir`) + hook ×9 + gitleaks
@@ -25,8 +28,7 @@
   live-build AC-20 (15 serveis, Eureka 5, POST→201→email); AC-16
   guard→required (ruleset `31046366`); gates §3.5 per PR (4× PWN/AWN a
   #12/#13/#17/#18; **#19 QA PASS + DA REJECT → tractament N1–N6**).
-  Check «tot ha entrat per
-  PR»: `git log --first-parent --no-merges` → només el root.
+  Check «tot ha entrat per PR»: `git log --first-parent --no-merges` → només el root.
 - **B1 tancat (2027-01-01, PR #9 `adbc4f9`):** 6 productors → topic
   `videoteca-logs` → `logs` → Elasticsearch **9.4.8** → gateway
   `/api/logs`; broker caient → WARN `addWarn` (D1); logs#4 `c0b7118`
@@ -45,7 +47,7 @@
 - **Credenciales:** només dev local; mai a `.memory` (regla 6).
 
 ## Recuerdos v1 (shared-memory, project `videoteca`)
-- `task_state/813a164d…` — PR 13 gate §3.5 + tractament, deute 0 (**v16**).
+- `task_state/813a164d…` — B3 PR 0: SPEC-018 Draft + gate §3.5 (**v17**).
 - `convention/ebe27ad9…` — Stakeholder specs = **Rosa** (humà).
 - `convention/f95dc9ab…` — Preservar branch head de cada PR merged.
 - `decision/e2018af1…` — B4: submòduls amb SHA pin.

@@ -1,5 +1,23 @@
 # Decisiones técnicas — Videoteca
 
+- **B3 — Funnel propi (2027-01-02, SPEC-018, aprovació humana chat)**:
+  (1) **microservei nou `funnel`** (9è submòdul `services/funnel`,
+  repo `videoteca-funnel`) — no s'estén `movies` (domini catàleg) ni
+  `logs` (infra → ES); (2) **MariaDB `videoteca` existent** — taula
+  `funnel_interaccio` (init `resources/mariadb/02-funnel.sql`,
+  `ddl-auto: none`), sense BD nova; (3) **port intern** (8081, sense
+  port a l'host); (4) **7è appender Logback** (còpia del byte-lock de
+  gateway `8b7a371`); (5) **`ALTA_ERROR` germà d'`ALTA_OK`** (no és
+  un pas seqüencial; % de `FORM_SEND`, DT-4). Condicions: uid
+  `crypto.randomUUID()` a `localStorage` amb degradació (FR-1.2);
+  aïllament de fallida —el tracking mai trenca un alta reeixida
+  (NFR-1); percentatges al servidor (1 decimal HALF_UP, `null` si
+  denominador 0, DT-7); privacitat/GDPR (UUID = identificador en
+  línia = dades personals, NFR-2); navegador → same-origin
+  `/api/funnel*` → gateway → `FUNNEL`, mai directe (FR-3). El
+  navegador no crida mai el gateway. Verificació: DT-1..DT-7 de
+  SPEC-018; aprovació de l'especificació: `## Aprovació` (pendent).
+
 - **Alta de película: pantalla → movies-service → PUB (kafka-service) →
   SUB (notifications) → email** (2026-12-15). movies-service **no** s'auto-configura
   un producer Kafka sinó que crida al ja existent endpoint de publicació de

@@ -1,5 +1,44 @@
 # Estado actual — Videoteca (última actualización: 2027-01-02)
 
+## Cambio 2027-01-02 (5): B3 — PR 0 `feature/b3-spec`: SPEC-018 Draft (678 l.)
+
+### SPEC-018 — B3 Funnel propi (1,25 pts) — v1.0.0 Draft (gate §3.5)
+
+- **Abast**: funnel anònim catàleg→alta. 5 esdeveniments
+  (`CATALOG_VIEW`, `FORM_OPEN`, `FORM_SEND`, `ALTA_OK`, `ALTA_ERROR`);
+  uid UUID v4 a `localStorage` (degradació: memòria de mòdul → no-op);
+  taula `funnel_interaccio` a MariaDB `videoteca` (init
+  `resources/mariadb/02-funnel.sql`, `ddl-auto: none`); `POST
+  /api/funnel` (201+`{id}`; 400 validació) + `GET
+  /api/funnel/recorregut?uid=…` (cronològic `data_hora ASC, id ASC`;
+  200+`[]` si desconegut) + `GET /api/funnel/resum` (`COUNT(DISTINCT
+  uid)`/pas; % 1 decimal HALF_UP, `null` si denominador 0; `ALTA_ERROR`
+  amb % de `FORM_SEND`); pàgina `/funnel` (recorregut + resum); 3
+  rutes Nitro same-origin; gateway `funnel` → `lb://FUNNEL`; 16è
+  servei del compose (port intern); **7è appender** (byte-lock
+  gateway `8b7a371`); 9è submòdul `services/funnel`.
+- **Estructura de la spec**: 11 FR + 6 NFR + 7 DT + 19 AC + matriu de
+  traçabilitat B3→FR→AC + TDD (RED/GREEN/REFACTOR als PR 2-3) + pla
+  de 8 PRs (0 spec + sèrie 1–7) + R1–R6.
+- **Decisions aprovades (stakeholder, chat 2027-01-02)**: microservei
+  nou (DT-1) + MariaDB existent (DT-2) + port intern (DT-5) + 7è
+  appender + `ALTA_ERROR` germà d'`ALTA_OK` (DT-4); condicions:
+  degradació uid (FR-1.2), aïllament de fallida (NFR-1), percentatges
+  al servidor (FR-7.4/DT-7), privacitat GDPR (NFR-2: UUID =
+  identificador en línia = dades personals), camí same-origin (FR-3).
+- **Doc-checks (fets al disc, 2027-01-02)**: enunciat B3 L240-273 +
+  repartiment L37 + checklist L333-339; lliurement L95-96 (TDD B1+B3)
+  /L165-172 (⏳ pendent)/L216-217 (README); `security.md` L33-36;
+  SPEC-016 L167 (contracte 6 còpies); frontend 53/208 l. + `onSubmit`
+  L85; gateway 3 rutes; runner `tests/b2/run.sh` 16/0. Comptes: 6
+  productors→**7è**, 5 clients Eureka→**6è**, 15 compose→**16è**,
+  topologia 15→**16** files, 8 submòduls→**9è**.
+- **PR 0**: spec (v1.0.0 **Draft**, català, `## Aprovació` pendent) +
+  memòria (Cambio (5), 00index, decisions B3, `task_state` v16→v17).
+  Gate §3.5 = QA+DA sobre el document; després aprovació humana
+  (chat) → `## Aprovació` (data+evidència) + Estat **Approved**
+  (pot amendre el branch abans del merge, precedent PR 0 de B1/B2).
+
 ## Cambio 2027-01-02 (4): B2 — gate §3.5 del PR 13: QA PASS + DA REJECTED → tractament (N1–N6)
 
 ### Gate §3.5 (lleuger, infra#19, head `e8c8af8`)
