@@ -3,7 +3,9 @@
 #
 # Tres tipus de violació del FR-7.1 — un per norma, en un sol servei:
 #
-#   1. port        "9200:9200" sense prefix 127.0.0.1 → host_ip 0.0.0.0
+#   1. port        "9200:9200" sense prefix 127.0.0.1 (v5.8.1 ho
+#                  normalitza **sense** clau host_ip → el report diu
+#                  «(sense)»; el 0.0.0.0 explícit també cuina)
 #                  (FR-7.1.2: tota entrada de port publicat ha de tindre
 #                  host_ip == "127.0.0.1")
 #   2. image       tag :latest — no pinjat (FR-7.1.3: tag ≠ latest ni buit)

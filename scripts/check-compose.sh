@@ -106,18 +106,15 @@ HEALTH_V="$(jq -r --argjson exempt "$EXJQ" '
   | "healthcheck   \($s.key)  sense healthcheck i sense excepció FR-7.2"
 ' <<<"$JSON")"
 
-# --- Comptes per al encapçalat (AC-12) ---------------------------------------
-N_PORTS="$(jq '[.services[]?.ports[]? | select(.published != null)] | length' <<<"$JSON")"
-N_IMAGES="$(jq '[.services | to_entries[] | select(.value.image != null)] | length' <<<"$JSON")"
-N_HC="$(jq '[.services | to_entries[] | select(.value.healthcheck != null)] | length' <<<"$JSON")"
-
 VIOL=0
+count_lines() { [ -n "$1" ] || { printf '0\n'; return 0; }; printf '%s\n' "$1" | wc -l | tr -d ' \n'; }
+NP="$(count_lines "$PORTS_V")"
+NI="$(count_lines "$IMAGES_V")"
+NH="$(count_lines "$HEALTH_V")"
+VIOL=$((NP + NI + NH))
 report() {
-  local n=0
   [ -n "$1" ] || return 0
   printf '%s\n' "$1"
-  n="$(printf '%s\n' "$1" | wc -l | tr -d ' ')"
-  VIOL=$((VIOL + n))
 }
 report "$PORTS_V"
 report "$IMAGES_V"
@@ -125,8 +122,13 @@ report "$HEALTH_V"
 
 if [ "$VIOL" -gt 0 ]; then
   echo ""
-  echo "check-compose: $VIOL violacions sobre $FILE" >&2
+  echo "check-compose: $VIOL violacions sobre $FILE (ports $NP, imatges $NI, healthcheck $NH)" >&2
   exit 1
 fi
+
+# --- Comptes del encapçalat net (AC-12) --------------------------------------
+N_PORTS="$(jq '[.services[]?.ports[]? | select(.published != null)] | length' <<<"$JSON")"
+N_IMAGES="$(jq '[.services | to_entries[] | select(.value.image != null)] | length' <<<"$JSON")"
+N_HC="$(jq '[.services | to_entries[] | select(.value.healthcheck != null)] | length' <<<"$JSON")"
 
 echo "check-compose: net — $N_PORTS ports 127.0.0.1, $N_IMAGES imatges pinades, $N_HC healthchecks + ${#EXEMPT[@]} excepcions, 0 violacions"
