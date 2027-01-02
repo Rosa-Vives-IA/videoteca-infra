@@ -14,6 +14,10 @@ if ! command -v gitleaks >/dev/null 2>&1; then
   echo "pre-commit: gitleaks no és al PATH — speed-bump local omitit (el CI és l'execució; FR-4.2)"
   exit 0
 fi
+if ! command -v jq >/dev/null 2>&1; then
+  echo "pre-commit: jq no és al PATH — speed-bump local omitit (el CI és l'execució; FR-4.2)"
+  exit 0
+fi
 report="$(mktemp)"
 gitleaks git --pre-commit --staged --redact -f json -r "$report" >/dev/null 2>&1
 kept="$(jq '[.[] | select((.File // "") | test("(^|/)(tests/b2/secrets|docs/specs|docs/informes|\\.memory)(/|$)") | not)]' "$report" 2>/dev/null)"

@@ -133,5 +133,20 @@ else
   printf 'SKIP  %-24s (gitleaks no és al PATH; GITLEAKS=/path/gitleaks)\n' "#4 extra"
 fi
 
+# --------------------------------------------------------------------------
+# #4b — sweep crash-buit (DA N1, gate §3.5 PR 13): GITLEAKS stub amb rc≠0 i
+#   stdout buit → violation, no PASS buit. Abans del tractament, la
+#   normalització a [] davantera del guard jq cuïa el crash com a «0
+#   troballes, exit 0» (falsa netesa). Stub autònom: cuina sense GITLEAKS
+#   real (l'SKIP del #4 no el salta).
+# --------------------------------------------------------------------------
+STUBDIR="$(mktemp -d)"
+printf '#!/bin/sh\nexit 3\n' > "$STUBDIR/gitleaks-stub"
+chmod +x "$STUBDIR/gitleaks-stub"
+SCRATCH4B="$(mktemp -d)"
+expect_exit 1 "#4b crash-buit (N1)" env GITLEAKS="$STUBDIR/gitleaks-stub" bash "$SWEEP" \
+  --extra "$ROOT/tests/b2/secrets" "$SCRATCH4B"
+rm -rf "$STUBDIR" "$SCRATCH4B"
+
 printf '\n%s\n' "Runner B2: $PASS pass / $FAIL fail"
 [ "$FAIL" -eq 0 ] || exit 1

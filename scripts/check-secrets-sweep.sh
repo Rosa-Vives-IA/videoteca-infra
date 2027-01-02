@@ -66,6 +66,12 @@ sweep_pass() {
   local out rc=0 kept n
   out="$REPORT_DIR/$(printf '%s' "$label" | tr '/ .' '__-_').$pass.json"
   ( cd "$repo" && "$GITLEAKS" "$pass" . --redact -f json -r - ) >"$out" 2>/dev/null || rc=$?
+  if [ ! -s "$out" ] && [ "$rc" -ne 0 ]; then
+    printf 'violation  %s  [%s]\n    gitleaks exit %s sense sortida (crash del binari — no PASS buit)\n' \
+      "$label" "$pass" "$rc" >&2
+    violations=$((violations + 1))
+    return 1
+  fi
   [ -s "$out" ] || printf '[]' > "$out"
   if ! jq -e 'type == "array"' "$out" >/dev/null 2>&1; then
     printf 'check-secrets-sweep: avís — %s a «%s» no va produir JSON (exit %s)\n' \

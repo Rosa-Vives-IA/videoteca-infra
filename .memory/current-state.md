@@ -1,5 +1,136 @@
 # Estado actual — Videoteca (última actualización: 2027-01-02)
 
+## Cambio 2027-01-02 (4): B2 — gate §3.5 del PR 13: QA PASS + DA REJECTED → tractament (N1–N6)
+
+### Gate §3.5 (lleuger, infra#19, head `e8c8af8`)
+
+- **QA PASS** (comment `8313593812`): 8/8 punts verms; F1/F2 INFO
+  (3× `aws-access-token` al cos de la SPEC-017 = tokens de demo, el
+  filtre els cobreix; stack 12 min, probe POST→201 id 1006 el tancà).
+- **DA REJECTED** (comment `8313688992`, 11.468 B): confirmacions
+  pròpies (runner 15/0 + no-gitleaks 14/0+SKIP; sweep 9→0 + mutació
+  1 trobada/exit 1 + `--extra` 2 troballes; gitlinks 8/8; AC-16 4/4 +
+  ruleset; AC-20 id 1007, Mailpit 2→3; check-compose 13/7/10+5;
+  check-memory-sync 15/0) + **N1–N6**. El REJECTED es fonamenta en el
+  lot ajornat: l'informe el donava «resolt» i el diff no el lliurava.
+- Decisió de tractament: commit **dalt** de `e8c8af8` (precedent PR 12
+  `6e79c3f`), merge amb `expectedHeadSha` del head post-tractament.
+
+### Tractament aplicat (5° commit del branch)
+
+- **N1 (MEDIUM)** — `sweep_pass` false-clean: rc≠0 + stdout buit →
+  `[]` davant del guard jq → «0 troballes, exit 0» (reproduït:
+  script de HEAD + stub `exit 3` → «2 fonts → 0 troballes»). Fix:
+  branch de crash (violation visible) + cas **#4b** al runner (stub
+  autònom). Runner **16/0**; live sweep 9→0 intact.
+- **N2 (MEDIUM)** — spec: FR-2.4 + FR-4.3 (`submodules: recursive` →
+  checkout pla + `SUBMODULE_TOKEN`), NFR-2 (+`python3`/PyYAML),
+  FR-7.1.1 + R6 (fallback YAML → python3/PyYAML).
+- **N3 (LOW)** — hook `jq` guard; nota fixture README (**2 findings**:
+  `README.md:9` + `aws.txt:8`, verificat); nota hooksPath al README
+  d'infra; `aws.txt` trailing `\n`.
+- **N4 (LOW)** — taula de tractaments de l'informe: procedència
+  recol·locada (sweep = PR 9/infra#12 `8292979573`; PyYAML = PR 11/
+  infra#17 `8312810809`; memòria = PR 12/infra#18 `8313203431`) +
+  files N1-sweep i PyYAML + columna Fitxer(s).
+- **N5 (LOW)** — AC-21/NFR-4 persistit: frontend **6 s**; Java
+  **40–50 s** (check-runs dels gitlinks pinjats, 2027-01-01).
+- **N6 (LOW)** — AC-19 spec: v12→**v16**.
+- **Opcional** — lliurement: 7→8 submòduls (B4→B1, `logs`).
+- **Memòria** — current-state (4), learnings **#24–25**, 00index,
+  task_state v15→**v16**. Merge pendent d'aprovació humana.
+
+## Cambio 2027-01-02 (3): B2 — PR 13 tancat (`feature/b2-closure`): millores de l'arnès (SPEC-017)
+
+### PR 13 (cross-AC) — `feature/b2-closure` → merge (PR #19)
+
+- **Gitlink ×8** (`cf9c5f8`): actors `8e7798a`, eureka `0315834`,
+  frontend `dd5798a`, gateway `2df36db`, kafka `dfb01c7`, logs
+  `2ecf07b`, movies `5f8539e`, notifications `aff6e7d` — local==origin
+  després de fetch (AC-5); amb el bump, **`skiptests-guard` passa a
+  required i verd** (AC-16; els Dockerfiles pinjats ja porten la
+  matriu B2). Mecanisme: regla `required_status_checks` al ruleset
+  `31046366` (context `guard`, `strict=false`,
+  `do_not_enforce_on_create=true`); `compose`/`memory`/`sweep`
+  segueixen non-required (només el guard transiciona, L560-562);
+  PR #19 `unstable`→`clean` en aplicar-ho. 4/4 check-runs verds.
+- **AC-17 — informe** `docs/informes/2027-01-02-b2-millores-arnes.md`:
+  **10 demos (5 falles + 5 passos)** amb enllaços de PR i sortides;
+  runner B2 **15/0** (el cas `#4` amb gitleaks 8.30.1 descarregat al
+  PATH); taula d'enllaços infra (#10–#18) + sèrie 2–8 (gateways/kafka/
+  notifications/eureka/movies #3, actors/logs #5, frontend #1).
+- **AC-8 — sweep de tancament**: `check-secrets-sweep.sh` → **9 fonts
+  → 0 troballes** (git+dir, filtre de demo) sobre main/master
+  actualitzat (2027-01-02).
+- **AC-20 — live-build** `up -d --build` amb tests: **15 serveis**
+  (14 Up + `kafka-topics-init` Exited (0)), **Eureka 5 clients**
+  (GATEWAY/KAFKA/LOGS/MOVIES/NOTIFICATIONS), pipeline
+  `POST /api/movies` → **201** (id 1005) → Mailpit **0→1**. Trampa:
+  el POST va en **snake_case** (`anio_estreno`/`genero_id`); camelCase
+  → 400.
+- **AC-18 — lliurement**: B1 ✅ (escriptura de tancament: SPEC-016
+  v1.2.3, 6 productors, ES 9.4.8, D1 addWarn, logs#4 19/19) + B2 ✅
+  (5 normes, 15 PRs, informe 10 demos) + checklist «Proves passant +
+  B2» completada.
+- **AC-19 — memòria**: `learnings.md` **730 l.** (+23 ítems B2, cua
+  buïdada), `00index.md` **≤60 l.** (reescrit), `current-state`
+  (2)+(3), MCP `task_state/813a164d…` **v14→v15** (v15 = post-merge,
+  precedent B1 Cambio (8)).
+- **Lot de tractaments** (documental, resolt a l'informe): DA N1≡QA N1
+  PR 12 (REFACTOR intracommit) + QA F1 PR 12 (fixture `compose-memory-
+  drift.yaml`, spec-gap) + lot ajornat PR 10/11 (`traktament.md` +
+  traktaments PR 11: F1≡N5, F3≡N2, F2, N3, N4, N6, N8, N7/N9 INFO).
+- **B2 TANCAT**: PRs 0–13, gates §3.5 a la sèrie, deute 0.
+
+## Cambio 2027-01-02 (2): B2 — PR 12 tancat (memòria al dia, FR-9): infra #18 merge `a7f5921`
+
+### PR 12 (rule #9) — `feature/b2-memory-sync` → merge `a7f5921`
+
+- 4 commits: RED `0ccda3a` (runner 10/3, exit 127) → GREEN `d7c9d02`
+  (13/0) → carry `b598074` (sync PR 11 a bord, Rosa convention) →
+  **tractament `6e79c3f`** (DA N2+N3+N4). Merge `merge` +
+  `expectedHeadSha 6e79c3f` (API==local); parents `cf7c677`+`6e79c3f`;
+  diff d'arbre buit; head remota preservada; branch local esborrada;
+  runner **14/0** al punt de merge; check-run `memory: success` al
+  propi merge.
+- **FR-9.1**: block `compose-topology` a `architecture.md` (marcatges
+  start/end, **15 files** canòniques `| servei | imatge/build | ports |`,
+  generat del compose viu, mantingut **a mà**). **FR-9.2**:
+  `check-memory-sync.sh [--compose] [--memory]` — trio
+  serveis/font/ports + estructura (duplicats, malmeses, ghosts), exit
+  0/1/2; **NFR-5**: només el llegix (hash runner 3 punts + demo 15b
+  `d5ebe480…` identic). **FR-9.3**: `memory-sync.yml` (verd des del
+  PR 12; required-vs-non-required al PR 13, AC-16).
+- **Demo #9**: AC-14 (15/8/7/13, exit 0) · AC-15 drift **generat en
+  calent** (sed 3001→3002 del compose viu, mai fixture 300 l. que
+  caduca; autoguard: sed no-op → #8 falla) → 1 diff legible · NFR-5
+  hash identic.
+- **Gate §3.5**: QA **PASS_WITH_NOTES** (`8313085586`; RED' a worktree
+  10/3 verbatim; F1 LOW = fixture estàtica del tree L118/L430,
+  spec-gap mateixa família F1≡N5 del #17; N1–N6 cosmètiques) + DA
+  **APPROVED_WITH_NOTES** (`8313161545`; **17 mutacions pròpies,
+  15/17 cuinades**; N1 MEDIUM REFACTOR intracommit; N2 ports
+  ordre-sensible; N3 runner sense exit-2; N4 `(cap` prefix; N5/N6
+  INFO). Tractament: comment `8313203431` (3.056 B, read-back identic).
+- **Tractament `6e79c3f`**: N2 ports per conjunt (`jq sort` al canó +
+  `tr|sort|paste` al block; probes: ordre invers → 0, port real 1026 →
+  diff) · N4 `(cap)` prefix tancat 5 car. (`(captain)` → diff;
+  `(cap)` → compatible) · N3 assert exit-2 al runner (13/0→**14/0**);
+  QA N2 (SHA carry `7d6380c`→`b598074` al body) → PATCH pre-merge
+  (read-back identic). 6 probes a `tractament-probes.txt`.
+- **Trampes** (cua #21–22, sync PR 13): (a) `awk -F'|'` — check `NF<4`
+  abans dels gsub + cel·la buida (`| c | c |` dóna NF=4 amb `$4=""`);
+  (b) here-string buit → **fantasma** «al block, no al compose» sense
+  nom (guard `f1` buit); (c) `jq '[.services] | length'` → 1 (corbata =
+  objecte); (d) **sed de la demo re-teclat** amb escaping rovellat →
+  no-op → demo mentida (exit 0): **copiar el pattern, no re-teclar**.
+- **Lot PR 13** (documental): DA N1≡QA N1 (REFACTOR, MEDIUM) + QA F1
+  (fixture estàtica) + lot ajornat PR 10/11 (`traktament.md`).
+- **Pendent**: **PR 13** `feature/b2-closure` — gitlink ×8 + informe
+  (10 demos) + lliurement B2 ✅ + memory sync (cua **23 ítems** →
+  learnings.md, 00index ≤60 l.) + AC-8 sweep + AC-20 live-build +
+  guards required/verds.
+
 ## Cambio 2027-01-02 (1): B2 — PR 11 tancat (compose segur, FR-7): infra #17 merge `cf7c677`
 
 ### PR 11 (rule #7) — `feature/b2-compose-check` → merge `cf7c677`

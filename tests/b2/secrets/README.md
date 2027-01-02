@@ -29,3 +29,11 @@ s'escusca infra des de l'arrel** (la fixture viu a l'historial d'infra
 amb la clau plantada). Couida com a repo propi, els paths del report són
 relatius a la font (`aws.txt`), no `tests/b2/secrets/aws.txt` → el filtre
 casa i el finding es reporta (exit 1).
+
+## Dos findings, no un
+
+Un cop fornejat com a repo propi, el sweep reporta **2** findings:
+`README.md:9` (la secció «La clau» cita la clau literalment) i
+`aws.txt:8` (la clau plantada). Els dos surten amb paths relatius a
+la font → el filtre de demo els deixa passar → exit 1 (cas `#4` del
+runner). QA F2 del gate infra#12 («2 findings, no 1»).

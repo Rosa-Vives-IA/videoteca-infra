@@ -124,24 +124,43 @@ decisions vs codi (rutes del gateway, `application.yml` de cada servei).
 
 ## Bloc B — parts noves
 
-### B1. Logs per Kafka i Elasticsearch (1,50) — ⏳ pendent
+### B1. Logs per Kafka i Elasticsearch (1,50) — ✅ tancat
 
-- **Tornada:** `docs/specs/` (spec B1, aprovació humana) + service `logs` nou
-  (`services/logs`, repo `videoteca-logs`) + topic de logs separat de
-  `videoteca-events` + contenidor Elasticsearch al compose (volum persistent)
-  + endpoint `GET /api/logs?service=…&level=…` pel gateway.
-- **Comprovar (previst):** logs JSON (data/hora, nivell, servei, missatge,
-  Excepció) al topic; Elasticsearch desat a disc; filtre per servei/nivell;
-  caient Kafka/ES la resta respon; `logs` no processa els seus propis logs.
+- **Tornada:** `docs/specs/SPEC-016-b1-logs-kafka-elasticsearch.md`
+  (v1.2.3, aprovació humana Juan 2026-12-30) + service `logs` nou
+  (`services/logs`, repo `videoteca-logs`, vuitè submòdul) + topic
+  `videoteca-logs` separat de `videoteca-events` + Elasticsearch
+  **9.4.8** al compose (volum persistent) + `GET /api/logs?service=…&level=…`
+  pel gateway. Els **6 productors** Java publiquen els seus logs amb el
+  `KafkaLogbackAppender` custom (contracte JSON de 5 camps;
+  AsyncAppender 256/neverBlock/5 s, best-effort `acks=0`).
+- **Comprovat:** 622 missatges = 622 docs ES (6/6 serveis); filtre
+  service/level (`@Field(Keyword)`); `logs` no processa els seus propis
+  logs (sense appender, anti-loop DT-4/AC-8); broker caient → WARN
+  «productidor no creat» sense crash (D1, `addWarn`); topic creat per
+  `kafka-topics-init` (`--if-not-exists`, sidecar exit 0); paginació
+  0/50-500 + clamp (mai 500). Evidència: B1 tancat amb PR #9
+  (`adbc4f9`, deute 0) i logs#4 merge `c0b7118` (19/19, `ArgumentCaptor`).
 
-### B2. Millores de l'arnès amb mecanisme de comprovació (1,50) — ⏳ pendent
+### B2. Millores de l'arnès amb mecanisme de comprovació (1,50) — ✅ tancat
 
-- **Tornada:** 5 normes triades de la taula (1–10) + mecanisme automàtic que
-  falla + demo fallida/passant. Candidats ja identificables: #2 (imatges
-  amb `-DskipTests` al Dockerfile de notifications — 33 proves ocultaven),
-  #4 (gitleaks), #6 (AGENTS.md només una persona), #7 (ports 127.0.0.1 +
-  versions fixades), #9 (memòria vs compose).
-- **Comprovar (previst):** GitHub Actions / hooks / proves ArchUnit per norma.
+- **Tornada:** 5 normes triades de la taula (1–10) + mecanisme
+  automàtic que falla + demo fallida/passant. **SPEC-017 v1.2.0**
+  (723 l., aprovada Rosa 2027-01-01), 15 PRs (0 + sèrie 1–13):
+  **#2** `check-no-skiptests.sh` + `-DskipTests` tret dels 7
+  Dockerfiles + `ci.yml` ×8 (`mvn verify` + guard + gitleaks);
+  **#4** `check-secrets-sweep.sh` (9 repos, `git`+`dir`) + hook
+  `.githooks/pre-commit` ×9 + gitleaks v8.30.1 pinjat;
+  **#6** block `permissions` d'`opencode.json` (deny `edit` a
+  `AGENTS.md`) + CODEOWNERS + ruleset `require_code_owner_review`;
+  **#7** `check-compose.sh` (13 ports 127.0.0.1, 7 imatges pinades,
+  10 healthchecks + 5 excepcions); **#9** block `compose-topology`
+  (15 files) + `check-memory-sync.sh` (NFR-5 anti-circularitat).
+- **Comprovat (AC-17, informe de 10 demos — 5 falles + 5 passos):**
+  `docs/informes/2027-01-02-b2-millores-arnes.md`. Runner B2
+  **15/0** al tancament; gates §3.5 (QA+DA) a cada PR de la sèrie;
+  sweep de tancament **9 fonts → 0 troballes** (AC-8); live-build
+  post-sèrie amb tests (AC-20).
 
 ### B3. Funnel propi (1,25) — ⏳ pendent
 
@@ -155,7 +174,8 @@ decisions vs codi (rutes del gateway, `application.yml` de cada servei).
 ### B4. Repositori infra separat dels serveis (0,75) — ✅ tancat
 
 **On es troba**
-- Compose adaptat: `.gitmodules` (7 submòduls) + `context: ./services/<x>` a
+- Compose adaptat: `.gitmodules` (8 submòduls; eren 7 en B4, `logs` va
+  entrar a B1) + `context: ./services/<x>` a
   `docker-compose.yaml`; sistemàticament `docker compose up -d --build`.
 - Infra sense codi de serveis: `services/*` són tots submòduls; a `infra` només
   hi ha compose, `resources/`, arnès, memòria i docs.
@@ -204,4 +224,6 @@ MariaDB verificat des de zero** (volum de part: 5 taules / 1000 pel·lícules /
 - [x] Sistema arrencable des de zero (init DB verificat; `down -v --rmi all` documentat).
 - [x] El sistema arrenca i l'E2E passa (evidències A4, 2026-12-28).
 - [x] Cap repositori conté credencials (`.env` mai a `git log --all`; NFR-2; regla 6).
-- [ ] Proves passant + B2: en completar el bloc B.
+- [x] Proves passant + B2: runner B2 **15/0** al tancament; `mvn verify`
+  verd al CI dels 8 repos de sèrie (AC-2); B2 tancat (SPEC-017,
+  informe de 10 demos, sweep 0 troballes, AC-20 live-build).
