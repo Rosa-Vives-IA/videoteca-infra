@@ -1,4 +1,47 @@
-# Estado actual — Videoteca (última actualización: 2027-01-01)
+# Estado actual — Videoteca (última actualización: 2027-01-02)
+
+## Cambio 2027-01-02 (1): B2 — PR 11 tancat (compose segur, FR-7): infra #17 merge `cf7c677`
+
+### PR 11 (rule #7) — `feature/b2-compose-check` → merge `cf7c677`
+
+- 4 commits: RED `28baf44` (fixture + cas #7; runner → exit 127) →
+  GREEN `bfe452d` (`scripts/check-compose.sh` + `compose-check.yml`) →
+  REFACTOR `5f8857a` (resume per tipus + comptes al camí net) →
+  **tractament §3.5 `de7e240`** (DA N1 + N2 + higiene). 5 fitxers,
+  5/0 → **9/0** al runner. Merge `merge` + `expectedHeadSha de7e240`
+  (API==local); parents `e22580b`+`de7e240`; diff d'arbre buit; head
+  remota preservada; runner 9/0 al punt de merge.
+- **Gate §3.5**: QA **PASS_WITH_NOTES** (`8312677150`; RED' a worktree
+  `28baf44`, F1≡N5 spec-gap PyYAML) + DA **APPROVED_WITH_NOTES**
+  (`8312743491`; 10/10, N1 MEDIUM). Tractament: comment `8312810809`
+  (read-back 3.175 B — el primer POST va sortir amb el cos «body»:
+  `jq --arg e body '{body: $e}'` dóna **literal**, no stream; fix
+  `jq -Rs '{body: .}'`).
+- **AC-12**: compose viu nèt — **13 ports 127.0.0.1 / 7 imatges pinades /
+  10 healthchecks + 5 excepcions** (v5.8.1: build-only **sense** `image`
+  sintetitzada; `9200:9200` sol normalitza **sense** clau `host_ip`).
+  **AC-13**: fixture → 3 tipus (ports/imatges/healthcheck), exit 1.
+- **DA N1 (MEDIUM) — bypass longport**: port amb `target` **sense
+  `published`** normalitza `{mode,target,protocol}` (sense `host_ip`)
+  però el runtime el publica a port efímera (`0.0.0.0:32768->80/tcp`).
+  Desempat: **expose-only no consta a `ports`** (`ports: null`) → sense
+  filtre de `published`; report `port ephemeral→target`. Fixture `#7c`
+  + probes (longport 0→1, short `"80"` 0→1, expose 0→0, viu 13/13).
+- **Trampes del cicle** (cua learnings #19–20, sync PR 13): (a) jq
+  `($exempt | index(.key))` — el pipe rebla context, `.key` s'avalua
+  sobre l'array → check **mort en silenci** (el runner d'exits és cec;
+  el va lliurar la demo AC-13) → 3 assertos de resume al cas #7; (b)
+  apostrof `s'espera` dins `jq -r '…'` (runtime, no `bash -n`); (c)
+  `jq --arg` literal (comment «body»).
+- **AC-16**: `compose-check` **verd des del PR 11** (check-run a
+  `cf7c677`: success); required-vs-non-required i `skiptests-guard`
+  es decideixen al PR 13.
+- **Pendent**: **PR 12** `feature/b2-memory-sync` (FR-9: block
+  `compose-topology` a `architecture.md` + `check-memory-sync.sh` +
+  fixture drift 3001→3002 + AC-14/15 anti-circularitat) i **PR 13**
+  `feature/b2-closure` (gitlink ×8, informe 10 demos, memory sync —
+  cua 20 ítems, 00index ≤60 l. —, tractaments ajornats, guards
+  required/verds). 8 gitlinks `services/*` dirty fins al PR 13.
 
 ## Cambio 2027-01-01 (8): B1 tancat — PR #9 merge `adbc4f9` + SPEC-017 v1.2.0 **aprovada** (Rosa)
 
