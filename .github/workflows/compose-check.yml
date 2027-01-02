@@ -1,0 +1,28 @@
+# .github/workflows/compose-check.yml — guard de compose d'infra (SPEC-017,
+# #7, FR-7.3)
+#
+# Roda scripts/check-compose.sh --file docker-compose.yaml sobre el compose
+# viu en cada PR: ports host 127.0.0.1 (FR-7.1.2), imatges pinades
+# (FR-7.1.3) i healthcheck o excepció FR-7.2 (FR-7.1.4). El script només
+# usa `docker compose config` (parse pur, sense daemon) i el compose v2
+# ja va al ubuntu-latest: ni build, ni submòduls (el compose viu a
+# l'arrel d'infra).
+#
+# Nota AC-16: a diferència de skiptests-guard (que llegeix gitlinks),
+# aquest workflow mira el compose d'infra i va verd des del PR 11; la
+# decisió required-vs-non-required a la protecció de `main` és del PR 13,
+# junt amb els altres tres workflows.
+name: compose-check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: check-compose (FR-7.1/7.2)
+        run: bash scripts/check-compose.sh --file docker-compose.yaml
