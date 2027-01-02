@@ -82,6 +82,8 @@ done
 #   bad  = compose viu amb frontend 3001→3002 (drift generat en calent del
 #          compose, sense tocar el block) → exit 1 amb diff legible
 #   good = compose viu + block de .memory/architecture.md → exit 0 (AC-14)
+#   exit-2 = compose no resolgut (DA N3 del gate §3.5: els guards d'entorn
+#           s'havien de veure al runner, no només a la bateria manual)
 #   NFR-5: hash de .memory/architecture.md abans i després de cada execució
 #          (l'script només el LLEIX; si l'escrigués el check no podria
 #          fallar mai).
@@ -103,6 +105,7 @@ esac
 
 expect_exit 0 "#8 good (sync)" bash "$MEMCHECK" --compose "$ROOT/docker-compose.yaml" --memory "$MEMFILE"
 H_GOOD="$(md5sum "$MEMFILE" | cut -d' ' -f1)"
+expect_exit 2 "#8 exit-2 (compose mort)" bash "$MEMCHECK" --compose /nope.yaml --memory "$MEMFILE"
 rm -f "$DRIFT"
 
 if [ "$H_BEFORE" = "$H_BAD" ] && [ "$H_BAD" = "$H_GOOD" ]; then

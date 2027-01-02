@@ -89,6 +89,7 @@ CANON="$(jq -r '
   | . as $s
   | ((($s.value.ports // [])
       | map(((.host_ip // "0.0.0.0") + ":" + ((.published // "ephemeral") | tostring) + ":" + ((.target // "?") | tostring)))
+      | sort
       | join(","))) as $ports
   | (if $s.value.image != null then $s.value.image
      elif ($s.value.build != null) then "build (services/" + ($s.value.build.context | split("/") | last) + ")"
@@ -135,12 +136,17 @@ while IFS=$'\t' read -r svc src ports; do
   B_ROW="$(printf '%s\n' "$BLOCK_TSV" | awk -F'\t' -v s="$svc" '$1 == s {print $2 "\t" $3; exit}')"
   B_SRC="$(cut -f1 <<<"$B_ROW")"
   B_PORTS="$(cut -f2 <<<"$B_ROW")"
+  # N2 (gate §3.5): la comparació de ports és per conjunt — el canon de
+  # compose ja surt ordenat (jq sort) i el block es normalitza igual, per
+  # no perdr per un reordenament de la llista (FR-9.1 no ordena el peu).
+  B_PORTS_N="$(printf '%s' "$B_PORTS" | tr ',' '\n' | grep -v '^$' | sort | paste -sd, -)"
   if [ "$src" != "$B_SRC" ]; then
     add_f "font  $svc  compose: «$src» · block: «$B_SRC»"
   fi
-  if [ "$ports" != "$B_PORTS" ]; then
-    if [ -z "$ports" ] && [ "${B_PORTS:0:4}" = "(cap" ]; then
-      : # `(cap)` + nota opcional: compatible amb zero ports
+  if [ "$ports" != "$B_PORTS_N" ]; then
+    if [ -z "$ports" ] && [ "${B_PORTS:0:5}" = "(cap)" ]; then
+      : # `(cap)` + nota opcional: compatible amb zero ports (prefix tancat:
+         # `(cap)` 5 car. — `(captain)` no en passa, probe e6a del DA)
     else
       add_p "ports  $svc  compose: «$ports» · block: «$B_PORTS»"
     fi
