@@ -1,0 +1,22 @@
+# ==============================================================================
+# tests/b2/compose-longport-violation.yaml — fixture B2 #7c (gate §3.5, DA N1)
+#
+# Long-syntax port sense `published`: el compose (v5.8.1) ho normalitza com a
+# {mode, target, protocol} — sense ni `published` ni `host_ip` — però el
+# runtime el publica a port efímera (0.0.0.0:32768->80/tcp, probe del DA).
+# El gate original `select(.published != null)` el deixava passar (bypass:
+# «nét — 0 ports»). La fix del tractament porta el check a «tota entrada de
+# ports ha de tindre host_ip 127.0.0.1» sense filtre de published; l'expose-
+# only no dóna falsos positius (no consta a ports: `ports: null`).
+#
+# La resta del servei és neta (imatge pinjada, healthcheck) per aillar la
+# violació: 1 línia de ports, exit 1.
+# ==============================================================================
+services:
+  longport:
+    image: nginx:1.27
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+    ports:
+      - protocol: tcp
+        target: 80

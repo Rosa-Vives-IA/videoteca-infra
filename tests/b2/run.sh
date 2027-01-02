@@ -53,6 +53,30 @@ expect_exit 0 "#2 good (net)" bash "$GUARD" "$tmp_good"
 rm -rf "$tmp_bad" "$tmp_good" "$tmp_ms"
 
 # --------------------------------------------------------------------------
+# #7 — compose segur (FR-7.1/7.2, AC-12/13): scripts/check-compose.sh --file
+#   bad  = tests/b2/compose-ports-violation.yaml (port 9200:9200 sense
+#          127.0.0.1, imatge :latest, healthcheck absent) → exit 1 (3 tipus)
+#   good = compose viu → exit 0 (13 ports 127.0.0.1, 7 imatges pinades,
+#          10 healthchecks + 5 excepcions — AC-12)
+#   7c   = compose-longport-violation.yaml (long-syntax sense `published`:
+#          DA N1 — el runtime el publica a port efímera) → exit 1
+# Més 3 verificacions de resume (gate N2: l'exit 1 de bad sobreviuria a un
+# check mort — M1/M2/M3 del DA —; el resume per tipus, no).
+# --------------------------------------------------------------------------
+COMPOSE_CHECK="$ROOT/scripts/check-compose.sh"
+expect_exit 1 "#7 bad (3 violacions)" bash "$COMPOSE_CHECK" --file "$ROOT/tests/b2/compose-ports-violation.yaml"
+expect_exit 0 "#7 good (compose viu)" bash "$COMPOSE_CHECK" --file "$ROOT/docker-compose.yaml"
+expect_exit 1 "#7c longport (N1)" bash "$COMPOSE_CHECK" --file "$ROOT/tests/b2/compose-longport-violation.yaml"
+
+OUT7="$(bash "$COMPOSE_CHECK" --file "$ROOT/tests/b2/compose-ports-violation.yaml" 2>&1)" || true
+for tok in "ports 1" "imatges 1" "healthcheck 1"; do
+  case "$OUT7" in
+    *"$tok"*) PASS=$((PASS + 1)); printf 'PASS  %-24s (token "%s")\n' "#7 resume «$tok»" "$tok" ;;
+    *)        FAIL=$((FAIL + 1)); printf 'FAIL  %-24s (no hi ha "%s" al resume)\n' "#7 resume «$tok»" "$tok" ;;
+  esac
+done
+
+# --------------------------------------------------------------------------
 # #4 — sweep de credencials (FR-4.3/4.5, AC-7): scripts/check-secrets-sweep.sh
 #   --extra sobre la fixture tests/b2/secrets. La font no té .git → el sweep
 #   la cou (còpia mktemp + git init + commit) i l'escaneja com a repo propi:
